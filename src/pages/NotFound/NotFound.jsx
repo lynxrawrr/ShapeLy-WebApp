@@ -1,9 +1,7 @@
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { FiArrowLeft, FiHome, FiGrid } from "react-icons/fi";
+import { FiArrowLeft } from "react-icons/fi";
 import styles from "./NotFound.module.scss";
 
-/* Assets */
 import notFoundImg from "../../assets/notfound/notfound.png";
 
 export default function NotFound() {
@@ -11,59 +9,47 @@ export default function NotFound() {
     <section className={styles.container}>
       <div className="container">
         <div className={styles.contentWrap}>
-          {/* Copy */}
-          <motion.div
-            className={styles.textSide}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
-          >
-            <span className={styles.label}>Error 404</span>
+          <div className={styles.textSide}>
+            <span className={styles.code}>404</span>
             <h1 className={styles.title}>
-              Waduh, bangun ruangnya{" "}
-              <span className={styles.highlight}>hilang?</span>
+              Halaman yang kamu cari tidak ditemukan.
             </h1>
             <p className={styles.desc}>
-              Halaman yang kamu cari sepertinya sudah terhapus atau dimensinya
-              berpindah. Yuk, kita balik ke tempat yang pasti-pasti aja.
+              Alamat halaman mungkin sudah berpindah atau tidak tersedia. Kamu
+              bisa kembali ke beranda atau langsung membuka katalog bangun
+              ruang.
             </p>
 
-            {/* Actions */}
             <div className={styles.actions}>
-              <Link to="/" className={`${styles.btn} ${styles.btnPrimary}`}>
-                <FiHome /> Back to Home
+              <Link to="/" className="btn btnPrimary">
+                Kembali ke Beranda
               </Link>
 
-              <Link
-                to="/shapes"
-                className={`${styles.btn} ${styles.btnOutline}`}
-              >
-                <FiGrid /> Eksplor Shapes
+              <Link to="/shapes" className="btn btnOutline">
+                Buka Katalog Bangun
               </Link>
             </div>
 
-            {/* Back */}
             <button
+              type="button"
               onClick={() => window.history.back()}
               className={styles.simpleBack}
             >
-              <FiArrowLeft /> Kembali ke halaman sebelumnya
+              <FiArrowLeft aria-hidden="true" /> Kembali ke halaman sebelumnya
             </button>
-          </motion.div>
+          </div>
 
-          {/* Visual */}
-          <motion.div
-            className={styles.visualSide}
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-          >
-            <img
-              src={notFoundImg}
-              alt="404 Illustration"
-              className={styles.image404}
-            />
-          </motion.div>
+          <div className={styles.visualSide}>
+            <div className={styles.visualFrame}>
+              <img
+                src={notFoundImg}
+                alt="Ilustrasi halaman tidak ditemukan"
+                className={styles.image404}
+                width={500}
+                height={500}
+              />
+            </div>
+          </div>
         </div>
       </div>
     </section>

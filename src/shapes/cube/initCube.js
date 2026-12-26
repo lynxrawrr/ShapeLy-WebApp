@@ -1,13 +1,39 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+  addStudioLights,
+  createAppearanceController,
+  frameObjectForHero,
+  groundObjectToGrid,
+  observeContainerResize,
+} from "../shared/shapeAppearance.js";
 
-export function initCube({ mountEl, onExampleChange }) {
+const GRID_Y = -1.6;
+
+export function initCube({
+  mountEl,
+  initialTheme = "light",
+  initialMaterialMode = "acrylic",
+  autoRotate = false,
+  enableZoom = true,
+  heroFraming = false,
+  onExampleChange,
+  onProgressChange,
+  onInfoChange,
+}) {
   /* Scene */
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xffffff);
+  addStudioLights(scene);
+
+  const appearance = createAppearanceController({
+    scene,
+    initialTheme,
+    initialMode: initialMaterialMode,
+    gridY: GRID_Y,
+  });
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
-  camera.position.set(4, 4, 6);
+  camera.position.set(4.4, 3.6, 6.4);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -15,31 +41,36 @@ export function initCube({ mountEl, onExampleChange }) {
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  controls.enableZoom = enableZoom;
+  controls.autoRotate = Boolean(autoRotate);
+  controls.autoRotateSpeed = 1.1;
+  controls.target.set(0, -0.2, 0);
   controls.minPolarAngle = 0;
   controls.maxPolarAngle = Math.PI / 1.8;
 
-  const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
-  gridHelper.position.y = -2.2;
-  scene.add(gridHelper);
+  const stopAutoRotate = () => {
+    controls.autoRotate = false;
+  };
+  controls.addEventListener("start", stopAutoRotate);
+
+  const cubeGroup = new THREE.Group();
+  scene.add(cubeGroup);
 
   /* Params */
   let faceSize = 1;
   let halfSize = faceSize / 2;
 
-  /* Materials */
+  /* Materials (Semantic roles: bottom=base, top=top, sides=lateral) */
   const materials = {
-    front: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
-    back: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
-    top: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
-    bottom: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
-    right: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
-    left: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+    front: appearance.createFaceMaterial("lateral"),
+    back: appearance.createFaceMaterial("lateral"),
+    top: appearance.createFaceMaterial("top"),
+    bottom: appearance.createFaceMaterial("base"),
+    right: appearance.createFaceMaterial("lateral"),
+    left: appearance.createFaceMaterial("lateral"),
   };
 
-  const edgeMaterial = new THREE.LineBasicMaterial({
-    color: 0x000000,
-    linewidth: 2,
-  });
+  const edgeMaterial = appearance.createEdgeMaterial();
 
   /* Face factory */
   function createFace(material, name) {
@@ -56,7 +87,7 @@ export function initCube({ mountEl, onExampleChange }) {
 
   /* Faces & pivots */
   const frontPivot = new THREE.Group();
-  scene.add(frontPivot);
+  cubeGroup.add(frontPivot);
   const frontFace = createFace(materials.front, "front");
   frontFace.position.set(0, 0, halfSize);
   frontPivot.add(frontFace);
@@ -66,7 +97,7 @@ export function initCube({ mountEl, onExampleChange }) {
   };
 
   const leftPivot = new THREE.Group();
-  scene.add(leftPivot);
+  cubeGroup.add(leftPivot);
   const leftFace = createFace(materials.left, "left");
   leftFace.rotation.y = -Math.PI / 2;
   leftFace.position.set(-halfSize, 0, 0);
@@ -77,7 +108,7 @@ export function initCube({ mountEl, onExampleChange }) {
   };
 
   const rightPivot = new THREE.Group();
-  scene.add(rightPivot);
+  cubeGroup.add(rightPivot);
   const rightFace = createFace(materials.right, "right");
   rightFace.rotation.y = Math.PI / 2;
   rightFace.position.set(halfSize, 0, 0);
@@ -88,7 +119,7 @@ export function initCube({ mountEl, onExampleChange }) {
   };
 
   const topPivot = new THREE.Group();
-  scene.add(topPivot);
+  cubeGroup.add(topPivot);
   const topFace = createFace(materials.top, "top");
   topFace.rotation.x = -Math.PI / 2;
   topFace.position.set(0, halfSize, 0);
@@ -99,7 +130,7 @@ export function initCube({ mountEl, onExampleChange }) {
   };
 
   const bottomPivot = new THREE.Group();
-  scene.add(bottomPivot);
+  cubeGroup.add(bottomPivot);
   const bottomFace = createFace(materials.bottom, "bottom");
   bottomFace.rotation.x = Math.PI / 2;
   bottomFace.position.set(0, -halfSize, 0);
@@ -111,17 +142,24 @@ export function initCube({ mountEl, onExampleChange }) {
 
   const backFace = createFace(materials.back, "back");
   backFace.position.set(0, 0, -halfSize);
-  scene.add(backFace);
+  cubeGroup.add(backFace);
 
   const pivots = [frontPivot, leftPivot, rightPivot, topPivot, bottomPivot];
-  const allFaces = [frontFace, leftFace, rightFace, topFace, bottomFace, backFace];
+  const allFaces = [
+    frontFace,
+    leftFace,
+    rightFace,
+    topFace,
+    bottomFace,
+    backFace,
+  ];
 
   /* Animation */
   let animating = false;
   let progress = 0;
+  let lastReportedPercent = 0;
   const animationSpeed = 0.01;
   let targetProgress = 0;
-  let unfold = false;
 
   /* Info labels */
   let showInfo = false;
@@ -136,30 +174,38 @@ export function initCube({ mountEl, onExampleChange }) {
     return label;
   }
 
-  const vertexLabel = createInfoLabel("Titik Sudut (8 total)");
-  const edgeLabel = createInfoLabel("Rusuk (12 total)");
-  const faceLabel = createInfoLabel("Sisi (6 total)");
+  const vertexLabel = createInfoLabel("Titik Sudut (8)");
+  const edgeLabel = createInfoLabel("Rusuk s (12)");
+  const faceLabel = createInfoLabel("Sisi (6)");
 
   infoLabels.push(
     {
       element: vertexLabel,
-      position: new THREE.Vector3(halfSize, halfSize, halfSize),
-      offset: { x: 10, y: -10 },
+      position: new THREE.Vector3(halfSize, halfSize, -halfSize),
+      offset: { x: 14, y: -18 },
     },
     {
       element: edgeLabel,
-      position: new THREE.Vector3(halfSize, halfSize, 0),
-      offset: { x: 10, y: 0 },
+      position: new THREE.Vector3(halfSize, 0, halfSize),
+      offset: { x: 14, y: 10 },
     },
     {
       element: faceLabel,
-      position: new THREE.Vector3(0, 0, halfSize + 0.01),
-      offset: { x: 10, y: 10 },
-    },
+      position: new THREE.Vector3(-halfSize - 0.01, 0, 0),
+      offset: { x: -78, y: 6 },
+    }
   );
 
+  function setInfoVisible(next) {
+    if (showInfo !== next) {
+      showInfo = next;
+      onInfoChange?.(showInfo);
+    }
+    updateInfoLabels();
+  }
+
   function updateInfoLabels() {
-    if (!showInfo) {
+    if (!showInfo || progress > 0.001) {
       infoLabels.forEach((label) => (label.element.style.display = "none"));
       return;
     }
@@ -167,7 +213,8 @@ export function initCube({ mountEl, onExampleChange }) {
     const rect = mountEl.getBoundingClientRect();
 
     infoLabels.forEach((label) => {
-      const vector = label.position.clone().project(camera);
+      const world = label.position.clone().applyMatrix4(cubeGroup.matrixWorld);
+      const vector = world.project(camera);
 
       const x = (vector.x * 0.5 + 0.5) * rect.width;
       const y = (vector.y * -0.5 + 0.5) * rect.height;
@@ -178,17 +225,25 @@ export function initCube({ mountEl, onExampleChange }) {
     });
   }
 
+  function reportProgress(p) {
+    const pct = Math.round(p * 100);
+    if (pct !== lastReportedPercent) {
+      lastReportedPercent = pct;
+      onProgressChange?.(p);
+    }
+  }
+
   /* Example */
   function emitExample() {
-    const a = faceSize * 10;
-    const v = a ** 3;
-    const area = 6 * a ** 2;
+    const s = faceSize * 10;
+    const v = s ** 3;
+    const lp = 6 * s ** 2;
 
     onExampleChange?.({
       lines: [
-        `a = ${a.toFixed(0)} cm`,
-        `V = ${a.toFixed(0)}³ = ${v.toFixed(0)} cm³`,
-        `A = 6 x ${a.toFixed(0)}² = ${area.toFixed(0)} cm²`,
+        `s = ${s.toFixed(0)}\u00A0cm`,
+        `V = ${s.toFixed(0)}³ = ${v.toFixed(0)}\u00A0cm³`,
+        `Lp = 6 × ${s.toFixed(0)}² = ${lp.toFixed(0)}\u00A0cm²`,
       ],
     });
   }
@@ -211,6 +266,8 @@ export function initCube({ mountEl, onExampleChange }) {
       pivot.position.y = THREE.MathUtils.lerp(0, target.position.y, eased);
       pivot.position.z = THREE.MathUtils.lerp(0, target.position.z, eased);
     });
+
+    groundObjectToGrid(cubeGroup, GRID_Y, 0.01);
   }
 
   /* Size update */
@@ -239,9 +296,9 @@ export function initCube({ mountEl, onExampleChange }) {
     bottomFace.position.set(0, -halfSize, 0);
     backFace.position.set(0, 0, -halfSize);
 
-    infoLabels[0].position = new THREE.Vector3(halfSize, halfSize, halfSize);
-    infoLabels[1].position = new THREE.Vector3(halfSize, halfSize, 0);
-    infoLabels[2].position = new THREE.Vector3(0, 0, halfSize + 0.01);
+    infoLabels[0].position = new THREE.Vector3(halfSize, halfSize, -halfSize);
+    infoLabels[1].position = new THREE.Vector3(halfSize, 0, halfSize);
+    infoLabels[2].position = new THREE.Vector3(-halfSize - 0.01, 0, 0);
 
     frontPivot.userData.target.position = new THREE.Vector3(faceSize * 2, 0, 0);
     leftPivot.userData.target.position = new THREE.Vector3(-faceSize, 0, 0);
@@ -264,6 +321,9 @@ export function initCube({ mountEl, onExampleChange }) {
   resize();
   emitExample();
   applyProgress(progress);
+  if (heroFraming) {
+    frameObjectForHero(camera, controls, cubeGroup);
+  }
 
   /* Loop */
   let raf = 0;
@@ -279,6 +339,7 @@ export function initCube({ mountEl, onExampleChange }) {
         animating = false;
       }
       applyProgress(progress);
+      reportProgress(progress);
     }
 
     controls.update();
@@ -287,30 +348,41 @@ export function initCube({ mountEl, onExampleChange }) {
   }
   animate();
 
-  const onResize = () => resize();
-  window.addEventListener("resize", onResize);
+  const stopResize = observeContainerResize(mountEl, resize);
 
   /* API */
+  function setProgress(value) {
+    stopAutoRotate();
+    const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
+    animating = false;
+    progress = clamped;
+    targetProgress = clamped;
+    if (clamped > 0.001 && showInfo) {
+      setInfoVisible(false);
+    }
+    applyProgress(progress);
+    reportProgress(progress);
+  }
+
   function unfoldNet() {
+    stopAutoRotate();
     targetProgress = 1;
-    unfold = true;
     if (showInfo) {
-      infoLabels.forEach((l) => (l.element.style.display = "none"));
-      showInfo = false;
+      setInfoVisible(false);
     }
     animating = true;
   }
 
   function foldNet() {
+    stopAutoRotate();
     targetProgress = 0;
-    unfold = false;
     animating = true;
   }
 
   function toggleInfo() {
-    if (unfold) return;
-    showInfo = !showInfo;
-    updateInfoLabels();
+    if (progress > 0.001) return false;
+    setInfoVisible(!showInfo);
+    return showInfo;
   }
 
   function zoomIn() {
@@ -342,20 +414,17 @@ export function initCube({ mountEl, onExampleChange }) {
   }
 
   function resetView() {
-    camera.position.set(4, 4, 6);
-    controls.target.set(0, 0, 0);
+    camera.position.set(4.4, 3.6, 6.4);
+    controls.target.set(0, -0.2, 0);
     controls.update();
   }
 
   /* Cleanup */
   function destroy() {
     cancelAnimationFrame(raf);
-    window.removeEventListener("resize", onResize);
+    stopResize();
 
     infoLabels.forEach((l) => l.element.remove());
-
-    renderer.dispose();
-    mountEl.removeChild(renderer.domElement);
 
     allFaces.forEach((face) => {
       const mesh = face.children[0];
@@ -363,11 +432,22 @@ export function initCube({ mountEl, onExampleChange }) {
       mesh.geometry?.dispose?.();
       edges.geometry?.dispose?.();
     });
+
+    controls.removeEventListener("start", stopAutoRotate);
+    controls.dispose();
+    appearance.dispose();
+    renderer.dispose();
+    if (renderer.domElement.parentNode === mountEl) {
+      mountEl.removeChild(renderer.domElement);
+    }
   }
 
   return {
     unfold: unfoldNet,
     fold: foldNet,
+    setProgress,
+    setMaterialMode: appearance.setMaterialMode,
+    setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,

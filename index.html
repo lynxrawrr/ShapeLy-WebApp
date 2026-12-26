@@ -4,11 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/pavicon.png" />
 
+    <!-- Anti-FOUC Theme Init -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("shapely-theme");
+          var theme = saved === "dark" ? "dark" : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
+
     <!-- Font Imports -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
 
@@ -27,11 +40,10 @@
     <meta name="author" content="Bramii" />
     <meta name="robots" content="index, follow" />
 
-    <!-- Canonical (GANTI ke domain deploy kamu) -->
     <link rel="canonical" href="https://shapely-brm.vercel.app/" />
-    <meta name="theme-color" content="#0B0B0C" />
+    <meta name="theme-color" content="#F5F5F4" />
 
-    <!-- Open Graph  -->
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ShapeLy" />
     <meta
@@ -52,7 +64,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="ShapeLy — Visualisasi 3D Bangun Ruang Interaktif"
+      content="ShapeLy | Visualisasi 3D Bangun Ruang Interaktif"
     />
     <meta
       name="twitter:description"

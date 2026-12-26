@@ -1,16 +1,39 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+  addStudioLights,
+  createAppearanceController,
+  frameObjectForHero,
+  groundObjectToGrid,
+  observeContainerResize,
+} from "../shared/shapeAppearance.js";
 
-export function initPyramid({ mountEl, onExampleChange }) {
+const GRID_Y = -1.6;
+
+export function initPyramid({
+  mountEl,
+  initialTheme = "light",
+  initialMaterialMode = "acrylic",
+  autoRotate = false,
+  enableZoom = true,
+  heroFraming = false,
+  onExampleChange,
+  onProgressChange,
+  onInfoChange,
+}) {
   /* Scene */
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xffffff);
+  addStudioLights(scene);
 
-  const ambient = new THREE.AmbientLight(0xffffff, 3.33);
-  scene.add(ambient);
+  const appearance = createAppearanceController({
+    scene,
+    initialTheme,
+    initialMode: initialMaterialMode,
+    gridY: GRID_Y,
+  });
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
-  camera.position.set(6.5, 5.5, 6.5);
+  camera.position.set(6.5, 5.2, 6.8);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -18,22 +41,33 @@ export function initPyramid({ mountEl, onExampleChange }) {
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  controls.enableZoom = enableZoom;
+  controls.autoRotate = Boolean(autoRotate);
+  controls.autoRotateSpeed = 1.1;
+  controls.target.set(0, -0.4, 0);
   controls.minPolarAngle = 0;
   controls.maxPolarAngle = Math.PI / 1.8;
 
-  const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
-  gridHelper.position.y = -2;
-  scene.add(gridHelper);
+  const stopAutoRotate = () => {
+    controls.autoRotate = false;
+  };
+  controls.addEventListener("start", stopAutoRotate);
+
+  /* Semantic materials */
+  const baseMat = appearance.createFaceMaterial("base");
+  const lateralMat = appearance.createFaceMaterial("lateral");
+  const edgeMat = appearance.createEdgeMaterial();
 
   /* Params */
-  let halfSide = 1; // setengah sisi alas (karena v0=[s,0,s])
+  let halfSide = 1;
   let height = 2;
 
   /* Animation state */
-  let isUnfolding = false;
-  let animationTime = 0; // 0 folded -> 1 unfolded
+  let animating = false;
+  let progress = 0;
+  let targetProgress = 0;
+  let lastReportedPercent = 0;
   const animationSpeed = 0.015;
-  let unfolded = false;
 
   /* Info labels (DOM) */
   let showInfo = false;
@@ -48,31 +82,38 @@ export function initPyramid({ mountEl, onExampleChange }) {
     return label;
   }
 
-  const labelVertex = createInfoLabel("Titik sudut (5 total)");
-  const labelEdge = createInfoLabel("Rusuk (8 total)");
-  const labelFace = createInfoLabel("Sisi (5 total)");
+  const labelVertex = createInfoLabel("Titik Puncak");
+  const labelEdge = createInfoLabel("Rusuk Alas (s)");
+  const labelFace = createInfoLabel("Sisi Tegak (tₛ)");
 
   infoLabels.push(
     {
       element: labelVertex,
       getPos: () => new THREE.Vector3(0, height, 0),
-      offset: { x: 10, y: -10 },
+      offset: { x: 14, y: -14 },
     },
     {
       element: labelEdge,
       getPos: () => new THREE.Vector3(0, 0, halfSide),
-      offset: { x: 10, y: 0 },
+      offset: { x: 14, y: 16 },
     },
     {
       element: labelFace,
-      getPos: () => new THREE.Vector3(halfSide * 0.7, height / 2, 0),
-      offset: { x: 10, y: 10 },
-    },
+      getPos: () => new THREE.Vector3(halfSide * 0.55, height * 0.45, -halfSide * 0.2),
+      offset: { x: 16, y: -4 },
+    }
   );
 
+  function setInfoVisible(next) {
+    if (showInfo !== next) {
+      showInfo = next;
+      onInfoChange?.(showInfo);
+    }
+    updateInfoLabels();
+  }
+
   function updateInfoLabels() {
-    // info cuma saat folded
-    if (!showInfo || unfolded) {
+    if (!showInfo || progress > 0.001) {
       infoLabels.forEach((l) => (l.element.style.display = "none"));
       return;
     }
@@ -80,7 +121,7 @@ export function initPyramid({ mountEl, onExampleChange }) {
     const rect = mountEl.getBoundingClientRect();
 
     infoLabels.forEach((label) => {
-      const world = label.getPos().clone();
+      const world = label.getPos().clone().applyMatrix4(pyramidGroup.matrixWorld);
       const v = world.project(camera);
 
       const x = (v.x * 0.5 + 0.5) * rect.width;
@@ -92,18 +133,22 @@ export function initPyramid({ mountEl, onExampleChange }) {
     });
   }
 
+  function reportProgress(p) {
+    const pct = Math.round(p * 100);
+    if (pct !== lastReportedPercent) {
+      lastReportedPercent = pct;
+      onProgressChange?.(p);
+    }
+  }
+
   /* Pyramid model data */
   let pyramidGroup = new THREE.Group();
-  const rotationAxes = []; // axis engsel tiap sisi
-  const sideData = []; // { group, axisIndex, dir }
+  const rotationAxes = [];
+  const sideData = [];
 
   function disposeGroup(group) {
     group.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose?.();
-      if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.());
-        else obj.material.dispose?.();
-      }
     });
   }
 
@@ -126,49 +171,52 @@ export function initPyramid({ mountEl, onExampleChange }) {
 
     tri.setAttribute(
       "position",
-      new THREE.BufferAttribute(new Float32Array([...v1, ...v2, ...v3]), 3),
+      new THREE.BufferAttribute(new Float32Array([...v1, ...v2, ...v3]), 3)
     );
     tri.setIndex([0, 1, 2]);
     tri.computeVertexNormals();
 
-    const faceMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      metalness: 0.1,
-      roughness: 0.6,
-      side: THREE.DoubleSide,
-    });
-
-    const wireMat = new THREE.MeshStandardMaterial({
-      color: 0x000000,
-      wireframe: true,
-    });
-
-    const face = new THREE.Mesh(tri, faceMat);
-    const wire = new THREE.Mesh(tri, wireMat);
+    const face = new THREE.Mesh(tri, lateralMat);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(tri), edgeMat);
 
     const hinge = new THREE.Group();
     hinge.position.set(centerX, centerY, centerZ);
-    hinge.add(face, wire);
+    hinge.add(face, edges);
 
     return hinge;
   }
 
+  function applyProgress(p) {
+    const maxAngle = Math.PI / 1.69;
+    const targetAngle = p * maxAngle;
+
+    sideData.forEach((side) => {
+      side.group.rotation.set(0, 0, 0);
+
+      const axis = rotationAxes[side.axisIndex];
+      const q = new THREE.Quaternion();
+      q.setFromAxisAngle(axis, targetAngle * side.dir);
+      side.group.setRotationFromQuaternion(q);
+    });
+
+    groundObjectToGrid(pyramidGroup, GRID_Y, 0.01);
+  }
+
   function emitExample() {
-    // style skala kamu: 1 unit = 5 cm, dan halfSide = setengah sisi alas
-    const a = halfSide * 2 * 5; // sisi alas (cm)
-    const t = height * 5; // tinggi (cm)
+    const s = halfSide * 2 * 5;
+    const t = height * 5;
 
-    const baseArea = a * a;
+    const ts = Math.hypot(s / 2, t);
+    const baseArea = s * s;
     const V = (baseArea * t) / 3;
-
-    // tetap gaya kamu (bukan slant height presisi)
-    const A = baseArea + 4 * ((a * t) / 2);
+    const Lp = baseArea + 2 * s * ts;
 
     onExampleChange?.({
       lines: [
-        `anggap s = ${a.toFixed(0)} cm, t = ${t.toFixed(0)} cm`,
-        `V = (1/3) × ${a.toFixed(0)}² × ${t.toFixed(0)} = ${V.toFixed(0)} cm³`,
-        `A = ${a.toFixed(0)}² + 4 × (1/2 × ${a.toFixed(0)} × ${t.toFixed(0)}) = ${A.toFixed(0)} cm²`,
+        `s = ${s.toFixed(0)}\u00A0cm, t = ${t.toFixed(0)}\u00A0cm`,
+        `tₛ = √(${(s / 2).toFixed(1)}² + ${t.toFixed(0)}²) = ${ts.toFixed(2)}\u00A0cm`,
+        `V = (1/3) × ${s.toFixed(0)}² × ${t.toFixed(0)} = ${V.toFixed(2)}\u00A0cm³`,
+        `Lp = ${s.toFixed(0)}² + 2 × ${s.toFixed(0)} × ${ts.toFixed(2)} = ${Lp.toFixed(2)}\u00A0cm²`,
       ],
     });
   }
@@ -192,20 +240,20 @@ export function initPyramid({ mountEl, onExampleChange }) {
     const baseGeom = new THREE.BufferGeometry();
     baseGeom.setAttribute(
       "position",
-      new THREE.BufferAttribute(new Float32Array([...v0, ...v1, ...v2, ...v3]), 3),
+      new THREE.BufferAttribute(
+        new Float32Array([...v0, ...v1, ...v2, ...v3]),
+        3
+      )
     );
     baseGeom.setIndex([0, 1, 2, 2, 3, 0]);
     baseGeom.computeVertexNormals();
 
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      metalness: 0.1,
-      roughness: 0.6,
-      side: THREE.DoubleSide,
-    });
-
     const base = new THREE.Mesh(baseGeom, baseMat);
-    pyramidGroup.add(base);
+    const baseEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(baseGeom),
+      edgeMat
+    );
+    pyramidGroup.add(base, baseEdges);
 
     const side1 = makeSideFace(v0, v1, v4);
     const side2 = makeSideFace(v1, v2, v4);
@@ -219,9 +267,10 @@ export function initPyramid({ mountEl, onExampleChange }) {
       { group: side1, axisIndex: 0, dir: 1 },
       { group: side2, axisIndex: 1, dir: 1 },
       { group: side3, axisIndex: 2, dir: 1 },
-      { group: side4, axisIndex: 3, dir: 1 },
+      { group: side4, axisIndex: 3, dir: 1 }
     );
 
+    applyProgress(progress);
     emitExample();
   }
 
@@ -235,6 +284,9 @@ export function initPyramid({ mountEl, onExampleChange }) {
 
   resize();
   buildPyramid(halfSide, height);
+  if (heroFraming) {
+    frameObjectForHero(camera, controls, pyramidGroup);
+  }
 
   /* Loop */
   let raf = 0;
@@ -242,27 +294,21 @@ export function initPyramid({ mountEl, onExampleChange }) {
   function animate() {
     raf = requestAnimationFrame(animate);
 
-    if (isUnfolding) {
-      animationTime += animationSpeed;
-      if (animationTime > 1) animationTime = 1;
-    } else {
-      animationTime -= animationSpeed;
-      if (animationTime < 0) animationTime = 0;
+    if (animating) {
+      if (progress < targetProgress) {
+        progress = Math.min(targetProgress, progress + animationSpeed);
+      } else if (progress > targetProgress) {
+        progress = Math.max(targetProgress, progress - animationSpeed);
+      }
+
+      if (Math.abs(progress - targetProgress) < 0.001) {
+        progress = targetProgress;
+        animating = false;
+      }
+
+      applyProgress(progress);
+      reportProgress(progress);
     }
-
-    const maxAngle = Math.PI / 1.69;
-    const targetAngle = animationTime * maxAngle;
-
-    sideData.forEach((side) => {
-      side.group.rotation.set(0, 0, 0);
-
-      const axis = rotationAxes[side.axisIndex];
-      const q = new THREE.Quaternion();
-      q.setFromAxisAngle(axis, targetAngle * side.dir);
-      side.group.setRotationFromQuaternion(q);
-    });
-
-    unfolded = animationTime > 0.5;
 
     controls.update();
     updateInfoLabels();
@@ -270,30 +316,41 @@ export function initPyramid({ mountEl, onExampleChange }) {
   }
   animate();
 
-  const onResize = () => resize();
-  window.addEventListener("resize", onResize);
+  const stopResize = observeContainerResize(mountEl, resize);
 
-  /* API for React buttons */
+  /* API */
+  function setProgress(value) {
+    stopAutoRotate();
+    const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
+    animating = false;
+    progress = clamped;
+    targetProgress = clamped;
+    if (clamped > 0.001 && showInfo) {
+      setInfoVisible(false);
+    }
+    applyProgress(progress);
+    reportProgress(progress);
+  }
+
   function unfold() {
-    isUnfolding = true;
+    stopAutoRotate();
+    targetProgress = 1;
+    animating = true;
     if (showInfo) {
-      showInfo = false;
-      updateInfoLabels();
+      setInfoVisible(false);
     }
   }
 
   function fold() {
-    isUnfolding = false;
-    if (showInfo) {
-      showInfo = false;
-      updateInfoLabels();
-    }
+    stopAutoRotate();
+    targetProgress = 0;
+    animating = true;
   }
 
   function toggleInfo() {
-    if (unfolded) return;
-    showInfo = !showInfo;
-    updateInfoLabels();
+    if (progress > 0.001) return false;
+    setInfoVisible(!showInfo);
+    return showInfo;
   }
 
   function zoomIn() {
@@ -316,11 +373,11 @@ export function initPyramid({ mountEl, onExampleChange }) {
     halfSide += 0.1;
     height += 0.2;
 
-    isUnfolding = false;
-    animationTime = 0;
-    unfolded = false;
-    showInfo = false;
-    updateInfoLabels();
+    animating = false;
+    progress = 0;
+    targetProgress = 0;
+    reportProgress(0);
+    setInfoVisible(false);
 
     buildPyramid(halfSide, height);
   }
@@ -331,37 +388,45 @@ export function initPyramid({ mountEl, onExampleChange }) {
     halfSide -= 0.1;
     height = Math.max(0.6, height - 0.2);
 
-    isUnfolding = false;
-    animationTime = 0;
-    unfolded = false;
-    showInfo = false;
-    updateInfoLabels();
+    animating = false;
+    progress = 0;
+    targetProgress = 0;
+    reportProgress(0);
+    setInfoVisible(false);
 
     buildPyramid(halfSide, height);
   }
 
   function resetView() {
-    camera.position.set(6.5, 5.5, 6.5);
-    controls.target.set(0, 0, 0);
+    camera.position.set(6.5, 5.2, 6.8);
+    controls.target.set(0, -0.4, 0);
     controls.update();
   }
 
   function destroy() {
     cancelAnimationFrame(raf);
-    window.removeEventListener("resize", onResize);
+    stopResize();
 
     infoLabels.forEach((l) => l.element.remove());
 
     scene.remove(pyramidGroup);
     disposeGroup(pyramidGroup);
 
+    controls.removeEventListener("start", stopAutoRotate);
+    controls.dispose();
+    appearance.dispose();
     renderer.dispose();
-    mountEl.removeChild(renderer.domElement);
+    if (renderer.domElement.parentNode === mountEl) {
+      mountEl.removeChild(renderer.domElement);
+    }
   }
 
   return {
     unfold,
     fold,
+    setProgress,
+    setMaterialMode: appearance.setMaterialMode,
+    setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,

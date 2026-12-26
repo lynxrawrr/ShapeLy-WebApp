@@ -6,15 +6,16 @@ export default function ShapeViewerRoute() {
   const { key } = useParams();
   const cfg = getShapeConfig(key);
 
-  /* Guard */
-  if (!cfg) return <Navigate to="/shapes" replace />;
-  if (!cfg.initFn) return <Navigate to="/shapes" replace />;
+  if (!cfg || !cfg.initFn) return <Navigate to="/shapes" replace />;
 
   return (
     <ShapeViewerPage
+      key={cfg.key}
       shapeKey={cfg.key}
       title={cfg.title}
       initFn={cfg.initFn}
+      hasTop={cfg.hasTop ?? true}
+      lateralLabel={cfg.lateralLabel ?? "Sisi Tegak"}
       formulaTitle={`Rumus ${cfg.title}`}
       formulas={cfg.formulas ?? []}
       defaultExample={cfg.defaultExample ?? { lines: [] }}

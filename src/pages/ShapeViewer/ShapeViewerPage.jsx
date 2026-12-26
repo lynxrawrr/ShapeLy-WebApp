@@ -3,24 +3,32 @@ import { Link } from "react-router-dom";
 import {
   FiChevronLeft,
   FiChevronRight,
-  FiPlay,
-  FiXCircle,
   FiInfo,
   FiRefreshCw,
   FiPlus,
   FiMinus,
   FiCornerUpLeft,
+  FiMaximize2,
+  FiMinimize2,
 } from "react-icons/fi";
 import s from "./ShapeViewerPage.module.scss";
 import { getShapeNav } from "../../app/shapes.config";
 import { useIsDesktop } from "../../hooks/useIsDesktop";
 import { useBodyScrollLock } from "../../hooks/useBodyScrollLock";
+import { useTheme } from "../../hooks/useTheme";
 
-/* Motion + 3D viewer shell */
+const MATERIAL_MODES = [
+  { id: "acrylic", label: "Akrilik" },
+  { id: "solid", label: "Solid" },
+  { id: "wireframe", label: "Wireframe" },
+];
+
 export default function ShapeViewerPage({
   shapeKey,
   title,
   initFn,
+  hasTop = true,
+  lateralLabel = "Sisi Tegak",
   formulaTitle = "Rumus",
   formulas = [],
   defaultExample = { lines: [] },
@@ -28,61 +36,230 @@ export default function ShapeViewerPage({
   const isDesktop = useIsDesktop(1100);
   useBodyScrollLock(isDesktop);
 
+  const { theme } = useTheme();
   const mountRef = useRef(null);
+  const canvasWindowRef = useRef(null);
   const apiRef = useRef(null);
 
   const [example, setExample] = useState(defaultExample);
+  const [netPercent, setNetPercent] = useState(0);
+  const [materialMode, setMaterialMode] = useState("acrylic");
+  const [infoActive, setInfoActive] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
+
+  const initialThemeRef = useRef(theme);
+  const initialModeRef = useRef(materialMode);
 
   useEffect(() => {
     if (!mountRef.current) return;
 
     apiRef.current = initFn({
       mountEl: mountRef.current,
+      initialTheme: initialThemeRef.current,
+      initialMaterialMode: initialModeRef.current,
       onExampleChange: setExample,
+      onProgressChange: (p) => setNetPercent(Math.round(p * 100)),
+      onInfoChange: setInfoActive,
     });
 
-    return () => apiRef.current?.destroy?.();
+    return () => {
+      apiRef.current?.destroy?.();
+      apiRef.current = null;
+    };
   }, [initFn]);
 
-  const api = apiRef.current;
+  useEffect(() => {
+    initialThemeRef.current = theme;
+    apiRef.current?.setTheme?.(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    initialModeRef.current = materialMode;
+    apiRef.current?.setMaterialMode?.(materialMode);
+  }, [materialMode]);
+
+  useEffect(() => {
+    function handleFullscreenChange() {
+      setIsFullscreen(document.fullscreenElement === canvasWindowRef.current);
+    }
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
   const { prev, next } = getShapeNav(shapeKey);
+  const isUnfolded = netPercent > 0;
+
+  function handleSliderChange(e) {
+    const pct = Number(e.target.value);
+    setNetPercent(pct);
+    apiRef.current?.setProgress?.(pct / 100);
+  }
+
+  function handleToggleInfo() {
+    if (isUnfolded) return;
+    apiRef.current?.toggleInfo?.();
+  }
+
+  function handleFirstInteraction() {
+    if (!hasInteracted) {
+      setHasInteracted(true);
+    }
+  }
+
+  async function handleToggleFullscreen() {
+    const target = canvasWindowRef.current;
+    if (!target) return;
+
+    try {
+      if (document.fullscreenElement === target) {
+        await document.exitFullscreen();
+      } else if (target.requestFullscreen) {
+        await target.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen rejections in restricted contexts
+    }
+  }
 
   return (
     <div className={s.page}>
       <div className={s.layout}>
-        {/* Controls */}
-        <aside className={s.sidebarLeft}>
-          <div className={s.sidebarHeader}>
-            <h2 className={s.panelTitle}>Kendali</h2>
-          </div>
-
+        {/* Left Controls */}
+        <aside className={s.sidebarLeft} aria-label="Panel kendali 3D">
           <div className={s.sidebarContent}>
-            {/* Unfold / fold */}
-            <div className={s.controlGroup}>
-              <button className={s.btnPrimary} onClick={() => api?.unfold?.()}>
-                <FiPlay size={18} /> Buka Jaring
-              </button>
+            {/* Jaring-Jaring Continuous Slider */}
+            <section className={s.controlSection}>
+              <div className={s.sectionHead}>
+                <label htmlFor="net-progress-slider" className={s.panelTitle}>
+                  Jaring-Jaring
+                </label>
+                <span className={s.percentBadge}>{netPercent}%</span>
+              </div>
 
-              <button className={s.btnOutline} onClick={() => api?.fold?.()}>
-                <FiXCircle size={18} /> Tutup Jaring
-              </button>
-            </div>
+              <input
+                id="net-progress-slider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={netPercent}
+                onChange={handleSliderChange}
+                className={s.rangeInput}
+                aria-valuetext={`${netPercent} persen terbuka`}
+              />
+
+              <div className={s.quickFoldRow}>
+                <button
+                  type="button"
+                  className={s.btnOutline}
+                  onClick={() => apiRef.current?.fold?.()}
+                >
+                  Lipat
+                </button>
+                <button
+                  type="button"
+                  className={s.btnPrimary}
+                  onClick={() => apiRef.current?.unfold?.()}
+                >
+                  Buka
+                </button>
+              </div>
+            </section>
 
             <div className={s.divider} />
 
-            {/* View */}
-            <div className={s.controlGroup}>
-              <button
-                className={s.btnGhost}
-                onClick={() => api?.toggleInfo?.()}
-              >
-                <FiInfo size={18} /> Toggle Info
-              </button>
+            {/* 3D Material Mode Switcher */}
+            <section className={s.controlSection}>
+              <h2 className={s.panelTitle}>Mode Tampilan</h2>
 
-              <button className={s.btnGhost} onClick={() => api?.resetView?.()}>
-                <FiRefreshCw size={18} /> Reset Kamera
-              </button>
-            </div>
+              <div
+                className={s.segmented}
+                role="group"
+                aria-label="Pilih mode material 3D"
+              >
+                {MATERIAL_MODES.map((item) => {
+                  const active = materialMode === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setMaterialMode(item.id)}
+                      aria-pressed={active}
+                      className={`${s.segBtn} ${active ? s.segBtnActive : ""}`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className={s.legend} aria-label="Legenda warna sisi bangun">
+                <span className={s.legendItem}>
+                  <span
+                    className={`${s.swatch} ${s.swatchBase}`}
+                    aria-hidden="true"
+                  />
+                  Alas
+                </span>
+                {hasTop && (
+                  <span className={s.legendItem}>
+                    <span
+                      className={`${s.swatch} ${s.swatchTop}`}
+                      aria-hidden="true"
+                    />
+                    Tutup
+                  </span>
+                )}
+                <span className={s.legendItem}>
+                  <span
+                    className={`${s.swatch} ${s.swatchLateral}`}
+                    aria-hidden="true"
+                  />
+                  {lateralLabel}
+                </span>
+              </div>
+            </section>
+
+            <div className={s.divider} />
+
+            {/* View & Info Controls */}
+            <section className={s.controlSection}>
+              <h2 className={s.panelTitle}>Anotasi & Kamera</h2>
+
+              <div className={s.controlGroup}>
+                <button
+                  type="button"
+                  className={`${s.btnToggle} ${infoActive ? s.btnToggleActive : ""}`}
+                  onClick={handleToggleInfo}
+                  disabled={isUnfolded}
+                  aria-pressed={infoActive}
+                >
+                  <FiInfo size={16} aria-hidden="true" />
+                  <span>
+                    {infoActive ? "Sembunyikan Info" : "Tampilkan Info"}
+                  </span>
+                </button>
+
+                {isUnfolded && (
+                  <p className={s.disabledHint}>
+                    Lipat kembali bangun untuk melihat info unsur.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  className={s.btnSecondary}
+                  onClick={() => apiRef.current?.resetView?.()}
+                >
+                  <FiRefreshCw size={16} aria-hidden="true" />
+                  <span>Reset Kamera</span>
+                </button>
+              </div>
+            </section>
 
             <div className={s.divider} />
 
@@ -91,56 +268,66 @@ export default function ShapeViewerPage({
               <div className={s.tuningBlock}>
                 <span className={s.tuningLabel}>Zoom</span>
                 <div className={s.tuningActions}>
-                  <button className={s.btnIcon} onClick={() => api?.zoomIn?.()}>
-                    <FiPlus />
+                  <button
+                    type="button"
+                    className={s.btnIcon}
+                    onClick={() => apiRef.current?.zoomIn?.()}
+                    aria-label="Perbesar kamera"
+                  >
+                    <FiPlus aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     className={s.btnIcon}
-                    onClick={() => api?.zoomOut?.()}
+                    onClick={() => apiRef.current?.zoomOut?.()}
+                    aria-label="Perkecil kamera"
                   >
-                    <FiMinus />
+                    <FiMinus aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
               <div className={s.tuningBlock}>
-                <span className={s.tuningLabel}>Size</span>
+                <span className={s.tuningLabel}>Ukuran</span>
                 <div className={s.tuningActions}>
                   <button
+                    type="button"
                     className={s.btnIcon}
-                    onClick={() => api?.addSize?.()}
+                    onClick={() => apiRef.current?.addSize?.()}
+                    aria-label="Perbesar ukuran bangun"
                   >
-                    <FiPlus />
+                    <FiPlus aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     className={s.btnIcon}
-                    onClick={() => api?.reduceSize?.()}
+                    onClick={() => apiRef.current?.reduceSize?.()}
+                    aria-label="Perkecil ukuran bangun"
                   >
-                    <FiMinus />
+                    <FiMinus aria-hidden="true" />
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Back */}
           <div className={s.sidebarFooter}>
             <Link to="/shapes" className={s.btnOutline}>
-              <FiCornerUpLeft size={18} /> Kembali ke Menu
+              <FiCornerUpLeft size={16} aria-hidden="true" /> Kembali ke
+              Katalog
             </Link>
           </div>
         </aside>
 
-        {/* Canvas */}
-        <main className={s.stageArea}>
-          {/* Nav */}
+        {/* Center 3D Stage */}
+        <section className={s.stageArea} aria-label={`Viewer 3D ${title}`}>
           <header className={s.stageHeader}>
             <Link
               to={prev ?? "/shapes"}
               className={s.navArrow}
-              aria-label="Previous Shape"
+              aria-label="Bangun ruang sebelumnya"
             >
-              <FiChevronLeft size={24} />
+              <FiChevronLeft size={22} aria-hidden="true" />
             </Link>
 
             <h1 className={s.shapeTitle}>{title}</h1>
@@ -148,24 +335,50 @@ export default function ShapeViewerPage({
             <Link
               to={next ?? "/shapes"}
               className={s.navArrow}
-              aria-label="Next Shape"
+              aria-label="Bangun ruang berikutnya"
             >
-              <FiChevronRight size={24} />
+              <FiChevronRight size={22} aria-hidden="true" />
             </Link>
           </header>
 
-          {/* Mount */}
           <div className={s.canvasContainer}>
-            <div className={s.canvasWindow}>
-              <div ref={mountRef} className={s.canvasMount} />
-              <div className={s.canvasHint}>Klik & Drag untuk memutar</div>
+            <div ref={canvasWindowRef} className={s.canvasWindow}>
+              <div
+                ref={mountRef}
+                className={s.canvasMount}
+                onPointerDown={handleFirstInteraction}
+                onTouchStart={handleFirstInteraction}
+              />
+
+              <button
+                type="button"
+                className={s.fullscreenBtn}
+                onClick={handleToggleFullscreen}
+                aria-label={
+                  isFullscreen ? "Keluar dari layar penuh" : "Masuk layar penuh"
+                }
+                aria-pressed={isFullscreen}
+                title={isFullscreen ? "Keluar layar penuh" : "Layar penuh"}
+              >
+                {isFullscreen ? (
+                  <FiMinimize2 size={17} aria-hidden="true" />
+                ) : (
+                  <FiMaximize2 size={17} aria-hidden="true" />
+                )}
+              </button>
+
+              <div
+                className={`${s.canvasHint} ${hasInteracted ? s.canvasHintHidden : ""}`}
+                aria-hidden={hasInteracted}
+              >
+                Klik dan seret untuk memutar objek
+              </div>
             </div>
           </div>
-        </main>
+        </section>
 
-        {/* Info */}
-        <aside className={s.sidebarRight}>
-          {/* Formulas */}
+        {/* Right Info & Formulas */}
+        <aside className={s.sidebarRight} aria-label="Rumus dan contoh hitungan">
           <div className={s.infoBlock}>
             <h2 className={s.panelTitle}>{formulaTitle}</h2>
             <div className={s.formulaList}>
@@ -180,20 +393,25 @@ export default function ShapeViewerPage({
 
           <div className={s.divider} />
 
-          {/* Example */}
+          {/* Editorial Math Note Card (Opsi 2: full subtle border + header label) */}
           <div className={s.infoBlock}>
-            <h2 className={s.panelTitle}>Simulasi Hitungan</h2>
             <div className={s.calcBox}>
-              {example?.lines?.map((line, idx) => (
-                <div key={idx} className={s.calcLine}>
-                  {line}
-                </div>
-              ))}
-              {(!example?.lines || example.lines.length === 0) && (
-                <span className={s.emptyState}>
-                  Masukkan angka di canvas...
-                </span>
-              )}
+              <div className={s.calcHeader}>
+                <h2 className={s.calcTitle}>Contoh Hitungan</h2>
+              </div>
+              <div className={s.calcBody}>
+                {example?.lines?.length > 0 ? (
+                  example.lines.map((line, idx) => (
+                    <div key={idx} className={s.calcLine}>
+                      {line}
+                    </div>
+                  ))
+                ) : (
+                  <span className={s.emptyState}>
+                    Ubah ukuran bangun untuk melihat simulasi hitungan.
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </aside>

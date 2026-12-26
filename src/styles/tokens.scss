@@ -1,33 +1,97 @@
-:root {
-  /* Palette */
-  --bg-app: #fcfcfc;
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core Surfaces (Swiss Studio Neutral) */
+  --bg-app: #f5f5f4;
   --bg-panel: #ffffff;
-  --fg-primary: #111111;
-  --fg-secondary: #666666;
+  --bg-secondary: #eaeae8;
+  --bg-hover: rgba(17, 19, 21, 0.05);
 
-  /* Borders & accents */
-  --border-light: #eaeaea;
-  --border-medium: #d4d4d4;
-  --border-heavy: #111111;
+  /* Text */
+  --fg-primary: #111315;
+  --fg-secondary: #525760;
 
-  /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.06);
-  --shadow-float: 0 20px 40px rgba(0, 0, 0, 0.08);
+  /* Borders */
+  --border-light: #e0e0dc;
+  --border-medium: #c9c9c3;
+  --border-heavy: #111315;
+
+  /* Accent (Editorial Blueprint) */
+  --accent: #1b4d89;
+  --accent-hover: #143b6b;
+  --accent-fg: #ffffff;
+  --accent-soft: #e8eff7;
+
+  /* 3D Canvas & Semantic Geometry Colors */
+  --canvas-bg: #efefed;
+  --canvas-grid-major: #d4d4ce;
+  --canvas-grid-minor: #e5e5e0;
+  --geo-base: #2e66b5;
+  --geo-top: #0f8c82;
+  --geo-lateral: #d9822b;
+  --geo-edge: #1e293b;
+
+  /* Elevation (selective only) */
+  --shadow-sm: 0 1px 3px rgba(17, 19, 21, 0.06);
+  --shadow-md: 0 8px 24px rgba(17, 19, 21, 0.08);
+  --shadow-float: 0 16px 36px rgba(17, 19, 21, 0.12);
 
   /* Layout */
-  --container-max: 1280px;
+  --container-max: 1220px;
+  --nav-height: 72px;
 
-  /* Radius */
-  --radius-xl: 24px;
-  --radius-lg: 16px;
-  --radius-md: 12px;
+  /* Radius Scale */
+  --radius-xl: 16px;
+  --radius-lg: 12px;
+  --radius-md: 10px;
+  --radius-sm: 6px;
   --radius-pill: 999px;
 
   /* Typography */
-  --font-main:
-    "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans:
+    "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-main: var(--font-sans);
+}
 
-  /* Components */
-  --nav-height: 72px;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core Surfaces (Swiss Studio Dark) */
+  --bg-app: #0d0f12;
+  --bg-panel: #15181d;
+  --bg-secondary: #1d2128;
+  --bg-hover: rgba(243, 244, 246, 0.07);
+
+  /* Text */
+  --fg-primary: #f3f4f6;
+  --fg-secondary: #9ca3af;
+
+  /* Borders */
+  --border-light: #252a33;
+  --border-medium: #353c49;
+  --border-heavy: #f3f4f6;
+
+  /* Accent (Editorial Blueprint Dark) */
+  --accent: #7ab3ef;
+  --accent-hover: #99c6f5;
+  --accent-fg: #0b121c;
+  --accent-soft: rgba(122, 179, 239, 0.14);
+
+  /* 3D Canvas & Semantic Geometry Colors */
+  --canvas-bg: #111419;
+  --canvas-grid-major: #2a303b;
+  --canvas-grid-minor: #1d222a;
+  --geo-base: #2e66b5;
+  --geo-top: #0f8c82;
+  --geo-lateral: #d9822b;
+  --geo-edge: #e2e8f0;
+
+  /* Elevation (selective only) */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 18px 40px rgba(0, 0, 0, 0.45);
 }

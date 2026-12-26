@@ -1,13 +1,39 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+  addStudioLights,
+  createAppearanceController,
+  frameObjectForHero,
+  groundObjectToGrid,
+  observeContainerResize,
+} from "../shared/shapeAppearance.js";
 
-export function initCylinder({ mountEl, onExampleChange }) {
+const GRID_Y = -2.5;
+
+export function initCylinder({
+  mountEl,
+  initialTheme = "light",
+  initialMaterialMode = "acrylic",
+  autoRotate = false,
+  enableZoom = true,
+  heroFraming = false,
+  onExampleChange,
+  onProgressChange,
+  onInfoChange,
+}) {
   /* Scene */
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xffffff);
+  addStudioLights(scene);
+
+  const appearance = createAppearanceController({
+    scene,
+    initialTheme,
+    initialMode: initialMaterialMode,
+    gridY: GRID_Y,
+  });
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-  camera.position.set(5, 4, 10);
+  camera.position.set(6.5, 5.2, 13.5);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -16,15 +42,30 @@ export function initCylinder({ mountEl, onExampleChange }) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.05;
+  controls.enableZoom = enableZoom;
+  controls.autoRotate = Boolean(autoRotate);
+  controls.autoRotateSpeed = 1.1;
+  controls.target.set(0, 1.2, 0);
 
-  const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
-  gridHelper.position.y = -2.5;
-  scene.add(gridHelper);
+  const stopAutoRotate = () => {
+    controls.autoRotate = false;
+  };
+  controls.addEventListener("start", stopAutoRotate);
 
   /* Params */
   let radius = 1.5;
   let height = 3;
   const segments = 72;
+
+  /* Semantic materials */
+  const lateralMat = appearance.createFaceMaterial("lateral");
+  const topMat = appearance.createFaceMaterial("top");
+  const baseMat = appearance.createFaceMaterial("base");
+  const borderMat = appearance.createEdgeMaterial();
+  const faintLineMat = appearance.createEdgeMaterial({
+    faint: true,
+    wireframeOnly: true,
+  });
 
   /* Objects */
   let panels = [];
@@ -38,6 +79,7 @@ export function initCylinder({ mountEl, onExampleChange }) {
     target: 0,
     animating: false,
     showInfo: false,
+    lastReportedPercent: 0,
   };
 
   /* Labels (DOM) */
@@ -57,24 +99,42 @@ export function initCylinder({ mountEl, onExampleChange }) {
   const lblTop = createInfoLabel("Tutup");
 
   labels.push(
-    { el: lblR, id: "r" },
-    { el: lblH, id: "h" },
-    { el: lblTop, id: "top" },
+    { el: lblR, id: "r", offset: { x: 16, y: -10 } },
+    { el: lblH, id: "h", offset: { x: 16, y: 0 } },
+    { el: lblTop, id: "top", offset: { x: -86, y: -22 } }
   );
+
+  function setInfoVisible(next) {
+    if (state.showInfo !== next) {
+      state.showInfo = next;
+      onInfoChange?.(state.showInfo);
+    }
+    updateLabelsPositions();
+  }
+
+  function reportProgress(p) {
+    const pct = Math.round(p * 100);
+    if (pct !== state.lastReportedPercent) {
+      state.lastReportedPercent = pct;
+      onProgressChange?.(p);
+    }
+  }
 
   /* Example */
   function updateFormulas() {
     const rReal = radius * 10;
-    const hReal = height * 10;
+    const tReal = height * 10;
 
-    const V = Math.PI * rReal * rReal * hReal;
-    const A = 2 * Math.PI * rReal * (rReal + hReal);
+    const V = Math.PI * rReal * rReal * tReal;
+    const Ls = 2 * Math.PI * rReal * tReal;
+    const Lp = 2 * Math.PI * rReal * (rReal + tReal);
 
     onExampleChange?.({
       lines: [
-        `r = ${rReal.toFixed(0)} cm, h = ${hReal.toFixed(0)} cm`,
-        `V = πr²h = ${V.toFixed(0)} cm³`,
-        `A = 2πr(r + h) = ${A.toFixed(0)} cm²`,
+        `r = ${rReal.toFixed(0)}\u00A0cm, t = ${tReal.toFixed(0)}\u00A0cm`,
+        `V = πr²t = ${V.toFixed(0)}\u00A0cm³`,
+        `Ls = 2πrt = ${Ls.toFixed(0)}\u00A0cm²`,
+        `Lp = 2πr(r + t) = ${Lp.toFixed(0)}\u00A0cm²`,
       ],
     });
   }
@@ -85,15 +145,17 @@ export function initCylinder({ mountEl, onExampleChange }) {
   }
 
   /* Build */
+  function clearCylinderGroup() {
+    if (!cylinderGroup) return;
+    cylinderGroup.traverse((o) => {
+      if (o.geometry) o.geometry.dispose?.();
+    });
+    scene.remove(cylinderGroup);
+    cylinderGroup = null;
+  }
+
   function createGeometry() {
-    // cleanup old
-    if (cylinderGroup) {
-      cylinderGroup.traverse((o) => {
-        if (o.geometry) o.geometry.dispose?.();
-        if (o.material) o.material.dispose?.();
-      });
-      scene.remove(cylinderGroup);
-    }
+    clearCylinderGroup();
 
     cylinderGroup = new THREE.Group();
     cylinderGroup.position.y = 0.5;
@@ -101,29 +163,17 @@ export function initCylinder({ mountEl, onExampleChange }) {
 
     panels = [];
 
-    const material = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
-    });
-
-    const borderMat = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
-    const faintLineMat = new THREE.LineBasicMaterial({
-      color: 0xcccccc,
-      transparent: true,
-      opacity: 0.4,
-    });
-
     const segmentWidth = (2 * Math.PI * radius) / segments;
 
     // selimut (panel)
     for (let i = 0; i < segments; i++) {
       const geom = new THREE.PlaneGeometry(segmentWidth, height);
-      const mesh = new THREE.Mesh(geom, material.clone());
+      const mesh = new THREE.Mesh(geom, lateralMat);
 
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geom), faintLineMat.clone());
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geom),
+        faintLineMat
+      );
       mesh.add(edges);
 
       // border atas/bawah
@@ -132,12 +182,15 @@ export function initCylinder({ mountEl, onExampleChange }) {
       const hh = height / 2;
 
       const vertices = new Float32Array([
-        -hw, hh, 0,  hw, hh, 0,
+        -hw, hh, 0, hw, hh, 0,
         -hw, -hh, 0, hw, -hh, 0,
       ]);
 
-      borderGeom.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
-      const borderLines = new THREE.LineSegments(borderGeom, borderMat.clone());
+      borderGeom.setAttribute(
+        "position",
+        new THREE.BufferAttribute(vertices, 3)
+      );
+      const borderLines = new THREE.LineSegments(borderGeom, borderMat);
       mesh.add(borderLines);
 
       const group = new THREE.Group();
@@ -157,22 +210,22 @@ export function initCylinder({ mountEl, onExampleChange }) {
     const circleBorder = new THREE.EdgesGeometry(circleGeom);
 
     topCap = new THREE.Group();
-    const topMesh = new THREE.Mesh(circleGeom, material.clone());
-    const topLine = new THREE.LineSegments(circleBorder, borderMat.clone());
+    const topMesh = new THREE.Mesh(circleGeom, topMat);
+    const topLine = new THREE.LineSegments(circleBorder, borderMat);
     topCap.add(topMesh, topLine);
     topMesh.position.y = radius;
     topLine.position.y = radius;
     cylinderGroup.add(topCap);
 
     bottomCap = new THREE.Group();
-    const botMesh = new THREE.Mesh(circleGeom, material.clone());
-    const botLine = new THREE.LineSegments(circleBorder, borderMat.clone());
+    const botMesh = new THREE.Mesh(circleGeom, baseMat);
+    const botLine = new THREE.LineSegments(circleBorder, borderMat);
     bottomCap.add(botMesh, botLine);
     botMesh.position.y = -radius;
     botLine.position.y = -radius;
     cylinderGroup.add(bottomCap);
 
-    updateMeshPositions(0);
+    updateMeshPositions(easeInOutCubic(state.progress));
     updateFormulas();
     updateLabelsPositions();
   }
@@ -205,35 +258,20 @@ export function initCylinder({ mountEl, onExampleChange }) {
       bottomCap.rotation.y = centerPanel.rotation.y;
       bottomCap.rotation.x = THREE.MathUtils.lerp(Math.PI / 2, 0, t);
     }
+
+    groundObjectToGrid(cylinderGroup, GRID_Y, 0.01);
   }
 
   /* Labels */
   function updateLabelsPositions() {
-    if (!state.showInfo) {
+    if (!state.showInfo || state.progress > 0.001) {
       labels.forEach((l) => (l.el.style.display = "none"));
       return;
     }
 
-    // info only when folded (opsional)
-    if (state.progress > 0.5) {
-      labels.forEach((l) => (l.el.style.display = "none"));
-      return;
-    }
-
-    const isUnfolded = state.progress > 0.5;
-    let posR, posH, posTop;
-
-    if (isUnfolded) {
-      // net mode
-      posH = new THREE.Vector3(radius * Math.PI, 0, 0);
-      posR = new THREE.Vector3(0, height / 2 + radius, 0);
-      posTop = new THREE.Vector3(0, height / 2 + 2 * radius, 0);
-    } else {
-      // cylinder mode
-      posH = new THREE.Vector3(radius, 0, 0);
-      posR = new THREE.Vector3(radius / 2, height / 2, 0);
-      posTop = new THREE.Vector3(0, height / 2, 0);
-    }
+    const posH = new THREE.Vector3(radius, -height * 0.15, 0);
+    const posR = new THREE.Vector3(radius * 0.55, height / 2, radius * 0.45);
+    const posTop = new THREE.Vector3(-radius * 0.45, height / 2, -radius * 0.35);
 
     const positions = { r: posR, h: posH, top: posTop };
     const rect = mountEl.getBoundingClientRect();
@@ -253,8 +291,8 @@ export function initCylinder({ mountEl, onExampleChange }) {
       const x = (v.x * 0.5 + 0.5) * rect.width;
       const y = (v.y * -0.5 + 0.5) * rect.height;
 
-      l.el.style.left = `${x + 15}px`;
-      l.el.style.top = `${y - 15}px`;
+      l.el.style.left = `${x + l.offset.x}px`;
+      l.el.style.top = `${y + l.offset.y}px`;
       l.el.style.display = "block";
     });
   }
@@ -270,6 +308,9 @@ export function initCylinder({ mountEl, onExampleChange }) {
 
   resize();
   createGeometry();
+  if (heroFraming) {
+    frameObjectForHero(camera, controls, cylinderGroup);
+  }
 
   /* Loop */
   let raf = 0;
@@ -278,7 +319,7 @@ export function initCylinder({ mountEl, onExampleChange }) {
 
     if (state.animating) {
       if (Math.abs(state.progress - state.target) > 0.001) {
-        state.progress += (state.target - state.progress) * 0.03; // keep
+        state.progress += (state.target - state.progress) * 0.03;
       } else {
         state.progress = state.target;
         state.animating = false;
@@ -286,6 +327,7 @@ export function initCylinder({ mountEl, onExampleChange }) {
 
       const t = easeInOutCubic(state.progress);
       updateMeshPositions(t);
+      reportProgress(state.progress);
     }
 
     controls.update();
@@ -294,28 +336,46 @@ export function initCylinder({ mountEl, onExampleChange }) {
   }
   animate();
 
-  const onResize = () => resize();
-  window.addEventListener("resize", onResize);
+  const stopResize = observeContainerResize(mountEl, resize);
 
   /* API */
+  function setProgress(value) {
+    stopAutoRotate();
+    const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
+    state.animating = false;
+    state.progress = clamped;
+    state.target = clamped;
+    if (clamped > 0.001 && state.showInfo) {
+      setInfoVisible(false);
+    }
+    updateMeshPositions(easeInOutCubic(state.progress));
+    reportProgress(state.progress);
+  }
+
   function unfold() {
+    stopAutoRotate();
     state.target = 1;
     state.animating = true;
+    if (state.showInfo) {
+      setInfoVisible(false);
+    }
   }
 
   function fold() {
+    stopAutoRotate();
     state.target = 0;
     state.animating = true;
   }
 
   function toggleInfo() {
-    state.showInfo = !state.showInfo;
-    updateLabelsPositions();
+    if (state.progress > 0.001) return false;
+    setInfoVisible(!state.showInfo);
+    return state.showInfo;
   }
 
   function resetView() {
-    camera.position.set(5, 4, 10);
-    controls.target.set(0, 0, 0);
+    camera.position.set(6.5, 5.2, 13.5);
+    controls.target.set(0, 1.2, 0);
     controls.update();
   }
 
@@ -338,7 +398,6 @@ export function initCylinder({ mountEl, onExampleChange }) {
       radius += 0.2;
       height += 0.4;
       createGeometry();
-      updateMeshPositions(state.progress); // keep
     }
   }
 
@@ -347,32 +406,32 @@ export function initCylinder({ mountEl, onExampleChange }) {
       radius -= 0.2;
       height -= 0.4;
       createGeometry();
-      updateMeshPositions(state.progress); // keep
     }
   }
 
   /* Cleanup */
   function destroy() {
     cancelAnimationFrame(raf);
-    window.removeEventListener("resize", onResize);
+    stopResize();
 
     labels.forEach((l) => l.el.remove());
+    clearCylinderGroup();
 
-    if (cylinderGroup) {
-      cylinderGroup.traverse((o) => {
-        if (o.geometry) o.geometry.dispose?.();
-        if (o.material) o.material.dispose?.();
-      });
-      scene.remove(cylinderGroup);
-    }
-
+    controls.removeEventListener("start", stopAutoRotate);
+    controls.dispose();
+    appearance.dispose();
     renderer.dispose();
-    mountEl.removeChild(renderer.domElement);
+    if (renderer.domElement.parentNode === mountEl) {
+      mountEl.removeChild(renderer.domElement);
+    }
   }
 
   return {
     unfold,
     fold,
+    setProgress,
+    setMaterialMode: appearance.setMaterialMode,
+    setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,

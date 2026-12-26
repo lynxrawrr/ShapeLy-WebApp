@@ -1,13 +1,46 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+  addStudioLights,
+  createAppearanceController,
+  frameObjectForHero,
+  groundObjectToGrid,
+  observeContainerResize,
+} from "../shared/shapeAppearance.js";
 
-export function initCone({ mountEl, onExampleChange }) {
+const GRID_Y = -1.6;
+const RADIAL_SEGMENTS = 48;
+const HEIGHT_SEGMENTS = 4;
+const INTERNAL_RIB_COUNT = 12;
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+export function initCone({
+  mountEl,
+  initialTheme = "light",
+  initialMaterialMode = "acrylic",
+  autoRotate = false,
+  enableZoom = true,
+  heroFraming = false,
+  onExampleChange,
+  onProgressChange,
+  onInfoChange,
+}) {
   /* Scene */
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xffffff);
+  addStudioLights(scene);
+
+  const appearance = createAppearanceController({
+    scene,
+    initialTheme,
+    initialMode: initialMaterialMode,
+    gridY: GRID_Y,
+  });
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
-  camera.position.set(3, 2.5, 4);
+  camera.position.set(4.6, 4.0, 5.8);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -15,52 +48,45 @@ export function initCone({ mountEl, onExampleChange }) {
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  controls.enableZoom = enableZoom;
+  controls.autoRotate = Boolean(autoRotate);
+  controls.autoRotateSpeed = 1.1;
+  controls.target.set(0, -0.45, 0);
 
-  const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
-  gridHelper.position.y = -2;
-  scene.add(gridHelper);
+  const stopAutoRotate = () => {
+    controls.autoRotate = false;
+  };
+  controls.addEventListener("start", stopAutoRotate);
 
   /* Params */
   let radius = 1;
   let height = 2;
-  const segments = 25;
 
-  /* Materials */
-  const baseMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 1,
+  /* Materials (outer edges in all modes, internal ribs only in wireframe) */
+  const lateralMat = appearance.createFaceMaterial("lateral");
+  const baseMat = appearance.createFaceMaterial("base");
+  const outerEdgeMat = appearance.createEdgeMaterial();
+  const internalWireMat = appearance.createEdgeMaterial({
+    faint: true,
+    wireframeOnly: true,
   });
 
-  const edgeMaterial = new THREE.LineBasicMaterial({
-    color: 0x000000,
-    linewidth: 2,
-    transparent: true,
-    opacity: 1,
-  });
-
-  /* Groups */
+  /* Hierarchy */
   const coneGroup = new THREE.Group();
-  const sectorGroup = new THREE.Group();
-  scene.add(coneGroup, sectorGroup);
-  sectorGroup.visible = false;
+  scene.add(coneGroup);
+
+  let baseMesh = null;
+  let baseOutline = null;
+  let lateralMesh = null;
+  let lateralOutline = null;
+  let lateralInternalWire = null;
 
   /* State */
-  let slices = [];
-  let baseCap = null;
-
-  let sectorMesh = null;
-  let sectorWire = null;
-  let sectorBase = null;
-  let sectorBaseWire = null;
-
   let animating = false;
   let targetProgress = 0;
   let progress = 0;
-  let unfolded = false;
-
-  const animationSpeed = 2;
+  let lastReportedPercent = 0;
+  const animationSpeed = 2.4;
   let raf = 0;
   let lastTime = 0;
 
@@ -77,12 +103,38 @@ export function initCone({ mountEl, onExampleChange }) {
     return el;
   }
 
-  const apexLabel = createInfoLabel("Puncak (apex)");
-  const slantLabel = createInfoLabel("Garis pelukis (s)");
-  const baseLabel = createInfoLabel("Alas (lingkaran)");
+  const apexLabel = createInfoLabel("Titik Puncak");
+  const slantLabel = createInfoLabel("Garis Pelukis (s)");
+  const baseLabel = createInfoLabel("Alas (r)");
+
+  infoLabels.push(
+    {
+      element: apexLabel,
+      offset: { x: 14, y: -14 },
+      getWorldPos: () => new THREE.Vector3(0, height, 0),
+    },
+    {
+      element: slantLabel,
+      offset: { x: 16, y: -4 },
+      getWorldPos: () => new THREE.Vector3(radius * 0.55, height * 0.45, 0),
+    },
+    {
+      element: baseLabel,
+      offset: { x: 14, y: 14 },
+      getWorldPos: () => new THREE.Vector3(radius * 0.35, 0, radius * 0.65),
+    }
+  );
+
+  function setInfoVisible(next) {
+    if (showInfo !== next) {
+      showInfo = next;
+      onInfoChange?.(showInfo);
+    }
+    updateInfoLabels();
+  }
 
   function updateInfoLabels() {
-    if (!showInfo || unfolded) {
+    if (!showInfo || progress > 0.001) {
       infoLabels.forEach((l) => (l.element.style.display = "none"));
       return;
     }
@@ -90,7 +142,7 @@ export function initCone({ mountEl, onExampleChange }) {
     const rect = mountEl.getBoundingClientRect();
 
     infoLabels.forEach((label) => {
-      const world = label.getWorldPos().clone();
+      const world = label.getWorldPos().clone().applyMatrix4(coneGroup.matrixWorld);
       const v = world.project(camera);
 
       const x = (v.x * 0.5 + 0.5) * rect.width;
@@ -102,237 +154,240 @@ export function initCone({ mountEl, onExampleChange }) {
     });
   }
 
+  function reportProgress(p) {
+    const pct = Math.round(p * 100);
+    if (pct !== lastReportedPercent) {
+      lastReportedPercent = pct;
+      onProgressChange?.(p);
+    }
+  }
+
   /* Example */
   function emitExample() {
     const r = radius * 10;
-    const h = height * 10;
-    const s = Math.sqrt(r ** 2 + h ** 2);
-    const v = (1 / 3) * Math.PI * r ** 2 * h;
-    const a = Math.PI * r * (r + s);
+    const t = height * 10;
+    const s = Math.sqrt(r ** 2 + t ** 2);
+    const v = (1 / 3) * Math.PI * r ** 2 * t;
+    const ls = Math.PI * r * s;
+    const lp = Math.PI * r * (r + s);
 
     onExampleChange?.({
       lines: [
-        `r = ${r.toFixed(0)} cm, h = ${h.toFixed(0)} cm`,
-        `s = √(${r.toFixed(0)}² + ${h.toFixed(0)}²) = ${s.toFixed(2)} cm`,
-        `V = (1/3)πr²h = ${v.toFixed(2)} cm³`,
-        `A = πr(r + s) = ${a.toFixed(2)} cm²`,
+        `r = ${r.toFixed(0)}\u00A0cm, t = ${t.toFixed(0)}\u00A0cm`,
+        `s = √(${r.toFixed(0)}² + ${t.toFixed(0)}²) = ${s.toFixed(2)}\u00A0cm`,
+        `V = (1/3)πr²t = ${v.toFixed(2)}\u00A0cm³`,
+        `Ls = πrs = ${ls.toFixed(2)}\u00A0cm²`,
+        `Lp = πr(r + s) = ${lp.toFixed(2)}\u00A0cm²`,
       ],
     });
   }
 
-  /* Builders */
-  function clearGroup(g) {
-    while (g.children.length) {
-      const c = g.children[0];
-      g.remove(c);
-      c.traverse?.((o) => {
-        if (o.geometry) o.geometry.dispose?.();
-        if (o.material) o.material.dispose?.();
-      });
+  /* Exact isometric parametric evaluation anchored at (0, 0, +radius) */
+  function evalConePoint(u, v, t, outPos, outNorm) {
+    const slantHeight = Math.hypot(radius, height);
+    const alpha0 = Math.asin(radius / slantHeight);
+    const alpha = THREE.MathUtils.lerp(alpha0, Math.PI / 2, t);
+    const phi = Math.PI * t;
+
+    const R = slantHeight * Math.sin(alpha);
+    const H = slantHeight * Math.cos(alpha);
+    const Theta = (2 * Math.PI * radius) / R;
+    const theta = u * Theta;
+
+    const sinTheta = Math.sin(theta);
+    const cosTheta = Math.cos(theta);
+    const sinPhi = Math.sin(phi);
+    const cosPhi = Math.cos(phi);
+
+    const xRel = v * R * sinTheta;
+    const yRel = (1 - v) * H;
+    const zRel = v * R * cosTheta - R;
+
+    outPos[0] = xRel;
+    outPos[1] = yRel * cosPhi - zRel * sinPhi;
+    outPos[2] = radius + yRel * sinPhi + zRel * cosPhi;
+
+    if (outNorm) {
+      const cosAlpha = Math.cos(alpha);
+      const sinAlpha = Math.sin(alpha);
+      const nxRel = cosAlpha * sinTheta;
+      const nyRel = sinAlpha;
+      const nzRel = cosAlpha * cosTheta;
+
+      outNorm[0] = nxRel;
+      outNorm[1] = nyRel * cosPhi - nzRel * sinPhi;
+      outNorm[2] = nyRel * sinPhi + nzRel * cosPhi;
     }
   }
 
-  function buildCone() {
-    clearGroup(coneGroup);
-    slices = [];
-    baseCap = null;
-
-    const angleStep = (2 * Math.PI) / segments;
-
-    for (let i = 0; i < segments; i++) {
-      const theta1 = i * angleStep;
-      const theta2 = (i + 1) * angleStep;
-
-      const geom = new THREE.BufferGeometry();
-      const vertices = new Float32Array([
-        0,
-        height / 2,
-        0,
-        Math.cos(theta1) * radius,
-        -height / 2,
-        Math.sin(theta1) * radius,
-        Math.cos(theta2) * radius,
-        -height / 2,
-        Math.sin(theta2) * radius,
-      ]);
-      geom.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
-      geom.setIndex([0, 1, 2]);
-      geom.computeVertexNormals();
-
-      const mesh = new THREE.Mesh(geom, baseMaterial.clone());
-      const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(geom),
-        edgeMaterial.clone(),
-      );
-
-      const pivot = new THREE.Group();
-      pivot.position.set(0, height / 2, 0);
-      mesh.position.sub(pivot.position);
-      edges.position.copy(mesh.position);
-      pivot.add(mesh);
-      pivot.add(edges);
-
-      pivot.userData.sliceIndex = i;
-      slices.push(pivot);
-      coneGroup.add(pivot);
+  function clearConeGroup() {
+    while (coneGroup.children.length) {
+      const child = coneGroup.children[0];
+      coneGroup.remove(child);
+      child.geometry?.dispose?.();
     }
+    baseMesh = null;
+    baseOutline = null;
+    lateralMesh = null;
+    lateralOutline = null;
+    lateralInternalWire = null;
+  }
 
-    const baseCircleGeom = new THREE.CircleGeometry(radius, segments);
-    baseCap = new THREE.Group();
+  function buildConeGeometry() {
+    clearConeGroup();
 
-    const baseMesh = new THREE.Mesh(baseCircleGeom, baseMaterial.clone());
+    // Stationary circular base at y = 0, tangent to lateral arc at (0, 0, +radius)
+    const baseGeom = new THREE.CircleGeometry(radius, 64);
+    baseMesh = new THREE.Mesh(baseGeom, baseMat);
     baseMesh.rotation.x = -Math.PI / 2;
 
-    const baseEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(baseCircleGeom),
-      edgeMaterial.clone(),
+    baseOutline = new THREE.LineSegments(
+      new THREE.EdgesGeometry(baseGeom),
+      outerEdgeMat
     );
-    baseEdges.rotation.x = -Math.PI / 2;
+    baseOutline.rotation.x = -Math.PI / 2;
+    coneGroup.add(baseMesh, baseOutline);
 
-    baseCap.add(baseMesh, baseEdges);
-    baseCap.position.y = -height / 2;
-    coneGroup.add(baseCap);
+    // Parametric lateral surface mesh
+    const vertexCount = (RADIAL_SEGMENTS + 1) * (HEIGHT_SEGMENTS + 1);
+    const positions = new Float32Array(vertexCount * 3);
+    const normals = new Float32Array(vertexCount * 3);
+    const indices = [];
 
-    infoLabels.length = 0;
-    infoLabels.push(
-      {
-        element: apexLabel,
-        offset: { x: 10, y: -10 },
-        getWorldPos: () => new THREE.Vector3(0, height / 2, 0),
-      },
-      {
-        element: slantLabel,
-        offset: { x: 10, y: 0 },
-        getWorldPos: () => new THREE.Vector3(radius * 0.6, 0, 0),
-      },
-      {
-        element: baseLabel,
-        offset: { x: 10, y: 10 },
-        getWorldPos: () => new THREE.Vector3(0, -height / 2, 0),
-      },
+    for (let j = 0; j < HEIGHT_SEGMENTS; j++) {
+      for (let i = 0; i < RADIAL_SEGMENTS; i++) {
+        const a = j * (RADIAL_SEGMENTS + 1) + i;
+        const b = a + 1;
+        const c = a + (RADIAL_SEGMENTS + 1);
+        const d = c + 1;
+        indices.push(a, c, b);
+        indices.push(b, c, d);
+      }
+    }
+
+    const latGeom = new THREE.BufferGeometry();
+    latGeom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    latGeom.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    latGeom.setIndex(indices);
+    lateralMesh = new THREE.Mesh(latGeom, lateralMat);
+    coneGroup.add(lateralMesh);
+
+    // Outer boundary only: apex -> left seam -> bottom arc -> right seam -> apex
+    const outlinePositions = new Float32Array((RADIAL_SEGMENTS + 3) * 3);
+    const outlineGeom = new THREE.BufferGeometry();
+    outlineGeom.setAttribute(
+      "position",
+      new THREE.BufferAttribute(outlinePositions, 3)
     );
+    lateralOutline = new THREE.Line(outlineGeom, outerEdgeMat);
+    coneGroup.add(lateralOutline);
+
+    // Internal radial meridians (visible only in Wireframe mode)
+    const interiorRibCount = INTERNAL_RIB_COUNT - 1;
+    const ribPositions = new Float32Array(interiorRibCount * 2 * 3);
+    const ribGeom = new THREE.BufferGeometry();
+    ribGeom.setAttribute(
+      "position",
+      new THREE.BufferAttribute(ribPositions, 3)
+    );
+    lateralInternalWire = new THREE.LineSegments(ribGeom, internalWireMat);
+    coneGroup.add(lateralInternalWire);
 
     emitExample();
   }
 
-  function buildSector() {
-    clearGroup(sectorGroup);
+  const tmpPos = [0, 0, 0];
+  const tmpNorm = [0, 0, 0];
 
-    const slantHeight = Math.sqrt(radius ** 2 + height ** 2);
-    const unfoldAngle = (2 * Math.PI * radius) / slantHeight;
-    const angleStep = (2 * Math.PI) / segments;
+  function applyProgress(p) {
+    if (!lateralMesh || !lateralOutline || !lateralInternalWire) return;
 
-    const sectorGeometry = new THREE.BufferGeometry();
-    const verts = [0, 0, 0];
+    const clampedP = THREE.MathUtils.clamp(p, 0, 1);
+    const t = easeInOutCubic(clampedP);
+    const slantHeight = Math.hypot(radius, height);
 
-    for (let i = 0; i <= segments; i++) {
-      const theta = i * angleStep * (unfoldAngle / (2 * Math.PI));
-      const x = Math.cos(theta) * slantHeight;
-      const z = Math.sin(theta) * slantHeight;
-      verts.push(x, 0, z);
+    // Update lateral surface vertices and analytical normals
+    const posAttr = lateralMesh.geometry.getAttribute("position");
+    const normAttr = lateralMesh.geometry.getAttribute("normal");
+    let ptr = 0;
+
+    for (let j = 0; j <= HEIGHT_SEGMENTS; j++) {
+      const v = j / HEIGHT_SEGMENTS;
+      for (let i = 0; i <= RADIAL_SEGMENTS; i++) {
+        const u = i / RADIAL_SEGMENTS - 0.5;
+        evalConePoint(u, v, t, tmpPos, tmpNorm);
+        posAttr.array[ptr] = tmpPos[0];
+        posAttr.array[ptr + 1] = tmpPos[1];
+        posAttr.array[ptr + 2] = tmpPos[2];
+        normAttr.array[ptr] = tmpNorm[0];
+        normAttr.array[ptr + 1] = tmpNorm[1];
+        normAttr.array[ptr + 2] = tmpNorm[2];
+        ptr += 3;
+      }
     }
 
-    const indices = [];
-    for (let i = 0; i < segments; i++) indices.push(0, i + 1, i + 2);
+    posAttr.needsUpdate = true;
+    normAttr.needsUpdate = true;
+    lateralMesh.geometry.computeBoundingBox();
+    lateralMesh.geometry.computeBoundingSphere();
 
-    sectorGeometry.setIndex(indices);
-    sectorGeometry.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(verts, 3),
-    );
-    sectorGeometry.computeVertexNormals();
+    // Update outer outline: apex -> left seam -> bottom arc -> right seam -> apex
+    const outAttr = lateralOutline.geometry.getAttribute("position");
+    let oPtr = 0;
 
-    sectorMesh = new THREE.Mesh(
-      sectorGeometry,
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0,
-      }),
-    );
+    // Apex
+    evalConePoint(0, 0, t, tmpPos, null);
+    const apexX = tmpPos[0];
+    const apexY = tmpPos[1];
+    const apexZ = tmpPos[2];
+    outAttr.array[oPtr++] = apexX;
+    outAttr.array[oPtr++] = apexY;
+    outAttr.array[oPtr++] = apexZ;
 
-    sectorWire = new THREE.LineSegments(
-      new THREE.WireframeGeometry(sectorGeometry),
-      edgeMaterial.clone(),
-    );
-    sectorWire.material.opacity = 0;
+    // Bottom rim arc from u = -0.5 to +0.5
+    for (let i = 0; i <= RADIAL_SEGMENTS; i++) {
+      const u = i / RADIAL_SEGMENTS - 0.5;
+      evalConePoint(u, 1, t, tmpPos, null);
+      outAttr.array[oPtr++] = tmpPos[0];
+      outAttr.array[oPtr++] = tmpPos[1];
+      outAttr.array[oPtr++] = tmpPos[2];
+    }
 
-    sectorGroup.add(sectorMesh);
-    sectorGroup.add(sectorWire);
+    // Back to apex along right seam
+    outAttr.array[oPtr++] = apexX;
+    outAttr.array[oPtr++] = apexY;
+    outAttr.array[oPtr++] = apexZ;
 
-    const baseGeom = new THREE.CircleGeometry(radius, segments);
-    sectorBase = new THREE.Mesh(baseGeom, baseMaterial.clone());
-    sectorBase.material.opacity = 0;
-    sectorBase.rotation.x = -Math.PI / 2;
-    sectorBase.position.set(0, 0, -slantHeight * 0.55);
+    outAttr.needsUpdate = true;
+    lateralOutline.geometry.computeBoundingBox();
+    lateralOutline.geometry.computeBoundingSphere();
 
-    sectorBaseWire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(baseGeom),
-      edgeMaterial.clone(),
-    );
-    sectorBaseWire.material.opacity = 0;
-    sectorBaseWire.rotation.x = -Math.PI / 2;
-    sectorBaseWire.position.copy(sectorBase.position);
+    // Update interior ribs (wireframe-only)
+    const ribAttr = lateralInternalWire.geometry.getAttribute("position");
+    let rPtr = 0;
+    for (let k = 1; k < INTERNAL_RIB_COUNT; k++) {
+      const u = k / INTERNAL_RIB_COUNT - 0.5;
+      evalConePoint(u, 1, t, tmpPos, null);
+      ribAttr.array[rPtr++] = apexX;
+      ribAttr.array[rPtr++] = apexY;
+      ribAttr.array[rPtr++] = apexZ;
+      ribAttr.array[rPtr++] = tmpPos[0];
+      ribAttr.array[rPtr++] = tmpPos[1];
+      ribAttr.array[rPtr++] = tmpPos[2];
+    }
+    ribAttr.needsUpdate = true;
+    lateralInternalWire.geometry.computeBoundingBox();
+    lateralInternalWire.geometry.computeBoundingSphere();
 
-    sectorGroup.add(sectorBase);
-    sectorGroup.add(sectorBaseWire);
+    // Smoothly center along Z while preserving exact local tangency at (0, 0, +radius)
+    coneGroup.position.z = -t * (slantHeight * 0.5);
+    coneGroup.updateMatrixWorld(true);
+    groundObjectToGrid(coneGroup, GRID_Y, 0.05);
   }
 
   function rebuildAll() {
-    buildCone();
-    buildSector();
+    buildConeGeometry();
     applyProgress(progress);
-  }
-
-  /* Unfold */
-  function easeInOutQuint(t) {
-    return t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2;
-  }
-
-  function applyProgress(p) {
-    const eased = easeInOutQuint(p);
-
-    const slantHeight = Math.sqrt(radius ** 2 + height ** 2);
-    const unfoldAngle = (2 * Math.PI * radius) / slantHeight;
-
-    for (let i = 0; i < slices.length; i++) {
-      const t = i / segments;
-
-      const delay = i * 0.008;
-      const duration = 0.85;
-      const local = (p - delay) / duration;
-      const localP = THREE.MathUtils.clamp(local, 0, 1);
-      const localE = easeInOutQuint(localP);
-
-      const rotY = (unfoldAngle / 2 - t * unfoldAngle) * localE;
-      const rotX = (-Math.PI / 2) * localE;
-
-      slices[i].rotation.set(rotX, rotY, 0);
-
-      slices[i].children.forEach((child) => {
-        if (child.material) child.material.opacity = 1 - eased;
-      });
-    }
-
-    if (baseCap) {
-      const startY = -height / 2;
-      const endY = 0;
-      const endZ = -slantHeight * 0.55;
-
-      baseCap.position.y = THREE.MathUtils.lerp(startY, endY, eased);
-      baseCap.position.z = THREE.MathUtils.lerp(0, endZ, eased);
-
-      baseCap.children.forEach((c) => {
-        c.rotation.x = -Math.PI / 2;
-        if (c.material) c.material.opacity = 1 - eased;
-      });
-    }
-
-    if (sectorMesh) sectorMesh.material.opacity = eased;
-    if (sectorWire) sectorWire.material.opacity = eased;
-    if (sectorBase) sectorBase.material.opacity = eased;
-    if (sectorBaseWire) sectorBaseWire.material.opacity = eased;
   }
 
   /* Resize */
@@ -346,6 +401,9 @@ export function initCone({ mountEl, onExampleChange }) {
 
   resize();
   rebuildAll();
+  if (heroFraming) {
+    frameObjectForHero(camera, controls, coneGroup);
+  }
 
   /* Loop */
   function animate(time = 0) {
@@ -359,27 +417,16 @@ export function initCone({ mountEl, onExampleChange }) {
         progress,
         targetProgress,
         animationSpeed,
-        dt,
+        dt
       );
 
       if (Math.abs(progress - targetProgress) < 0.0008) {
         progress = targetProgress;
         animating = false;
-        unfolded = targetProgress > 0.5;
-
-        if (unfolded) {
-          coneGroup.visible = false;
-          sectorGroup.visible = true;
-        } else {
-          coneGroup.visible = true;
-          sectorGroup.visible = false;
-        }
       }
 
-      coneGroup.visible = true;
-      sectorGroup.visible = true;
-
       applyProgress(progress);
+      reportProgress(progress);
     }
 
     controls.update();
@@ -388,34 +435,41 @@ export function initCone({ mountEl, onExampleChange }) {
   }
   animate();
 
-  const onResize = () => resize();
-  window.addEventListener("resize", onResize);
+  const stopResize = observeContainerResize(mountEl, resize);
 
   /* Controls API */
+  function setProgress(value) {
+    stopAutoRotate();
+    const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
+    animating = false;
+    progress = clamped;
+    targetProgress = clamped;
+    if (clamped > 0.001 && showInfo) {
+      setInfoVisible(false);
+    }
+    applyProgress(progress);
+    reportProgress(progress);
+  }
+
   function unfold() {
+    stopAutoRotate();
     targetProgress = 1;
     animating = true;
-    unfolded = true;
     if (showInfo) {
-      showInfo = false;
-      updateInfoLabels();
+      setInfoVisible(false);
     }
   }
 
   function fold() {
+    stopAutoRotate();
     targetProgress = 0;
     animating = true;
-    unfolded = false;
-    if (showInfo) {
-      showInfo = false;
-      updateInfoLabels();
-    }
   }
 
   function toggleInfo() {
-    if (unfolded) return;
-    showInfo = !showInfo;
-    updateInfoLabels();
+    if (progress > 0.001) return false;
+    setInfoVisible(!showInfo);
+    return showInfo;
   }
 
   function zoomIn() {
@@ -440,12 +494,8 @@ export function initCone({ mountEl, onExampleChange }) {
     progress = 0;
     targetProgress = 0;
     animating = false;
-    unfolded = false;
-    showInfo = false;
-    updateInfoLabels();
-
-    sectorGroup.visible = false;
-    coneGroup.visible = true;
+    reportProgress(0);
+    setInfoVisible(false);
 
     rebuildAll();
   }
@@ -458,38 +508,41 @@ export function initCone({ mountEl, onExampleChange }) {
     progress = 0;
     targetProgress = 0;
     animating = false;
-    unfolded = false;
-    showInfo = false;
-    updateInfoLabels();
-
-    sectorGroup.visible = false;
-    coneGroup.visible = true;
+    reportProgress(0);
+    setInfoVisible(false);
 
     rebuildAll();
   }
 
   function resetView() {
-    camera.position.set(3, 2.5, 4);
-    controls.target.set(0, 0, 0);
+    camera.position.set(4.6, 4.0, 5.8);
+    controls.target.set(0, -0.45, 0);
     controls.update();
   }
 
   /* Cleanup */
   function destroy() {
     cancelAnimationFrame(raf);
-    window.removeEventListener("resize", onResize);
+    stopResize();
 
     infoLabels.forEach((l) => l.element.remove());
-    clearGroup(coneGroup);
-    clearGroup(sectorGroup);
+    clearConeGroup();
 
+    controls.removeEventListener("start", stopAutoRotate);
+    controls.dispose();
+    appearance.dispose();
     renderer.dispose();
-    mountEl.removeChild(renderer.domElement);
+    if (renderer.domElement.parentNode === mountEl) {
+      mountEl.removeChild(renderer.domElement);
+    }
   }
 
   return {
     unfold,
     fold,
+    setProgress,
+    setMaterialMode: appearance.setMaterialMode,
+    setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,
