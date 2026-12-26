@@ -106,6 +106,59 @@ export default function ShapeIllustration({ shapeKey, className = "" }) {
           <line x1="118" y1="74" x2="136" y2="98" stroke={EDGE} strokeWidth="1.5" />
         </g>
       )}
+
+      {shapeKey === "triangular-prism" && (
+        <g strokeLinejoin="round" strokeLinecap="round">
+          {/* Alas (Base) */}
+          <polygon points="48,96 132,96 96,74" fill={BASE} fillOpacity="0.34" />
+          {/* Sisi Tegak (Lateral) */}
+          <polygon points="48,44 96,22 96,74 48,96" fill={LATERAL} fillOpacity="0.24" />
+          <polygon points="48,44 132,44 132,96 48,96" fill={LATERAL} fillOpacity="0.34" />
+          {/* Tutup (Top) */}
+          <polygon points="48,44 132,44 96,22" fill={TOP} fillOpacity="0.36" />
+          {/* Hidden back edges */}
+          <line x1="96" y1="22" x2="96" y2="74" stroke={EDGE} strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.45" />
+          <polyline points="48,96 96,74 132,96" stroke={EDGE} strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.45" />
+          {/* Front & outer edges */}
+          <polygon points="48,44 132,44 96,22" stroke={EDGE} strokeWidth="1.5" />
+          <line x1="48" y1="44" x2="48" y2="96" stroke={EDGE} strokeWidth="1.5" />
+          <line x1="132" y1="44" x2="132" y2="96" stroke={EDGE} strokeWidth="1.5" />
+          <line x1="48" y1="96" x2="132" y2="96" stroke={EDGE} strokeWidth="1.5" />
+        </g>
+      )}
+
+      {shapeKey === "triangular-pyramid" && (
+        <g strokeLinejoin="round" strokeLinecap="round">
+          {/* Alas (Base) */}
+          <polygon points="46,96 134,96 102,72" fill={BASE} fillOpacity="0.34" />
+          {/* Sisi Tegak (Lateral) */}
+          <polygon points="90,18 46,96 134,96" fill={LATERAL} fillOpacity="0.28" />
+          <polygon points="90,18 102,72 134,96" fill={LATERAL} fillOpacity="0.38" />
+          {/* Hidden back edges */}
+          <polyline points="46,96 102,72 134,96" stroke={EDGE} strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.45" />
+          <line x1="90" y1="18" x2="102" y2="72" stroke={EDGE} strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.45" />
+          {/* Front & outer edges */}
+          <polygon points="90,18 46,96 134,96" stroke={EDGE} strokeWidth="1.5" />
+        </g>
+      )}
+
+      {shapeKey === "sphere" && (
+        <g strokeLinejoin="round" strokeLinecap="round">
+          {/* Outer surface (Permukaan) */}
+          <circle cx="90" cy="60" r="44" fill={LATERAL} fillOpacity="0.26" />
+          {/* Cross-section ellipse (Penampang) */}
+          <ellipse cx="90" cy="60" rx="44" ry="15" fill={BASE} fillOpacity="0.34" />
+          {/* Hidden back equator arc */}
+          <path d="M46 60 A44 15 0 0 1 134 60" stroke={EDGE} strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.45" />
+          {/* Front equator arc */}
+          <path d="M46 60 A44 15 0 0 0 134 60" stroke={EDGE} strokeWidth="1.5" />
+          {/* Radius & center dot */}
+          <line x1="90" y1="60" x2="134" y2="60" stroke={EDGE} strokeWidth="1.2" strokeDasharray="3 3" strokeOpacity="0.7" />
+          <circle cx="90" cy="60" r="2.5" fill={EDGE} />
+          {/* Outer silhouette */}
+          <circle cx="90" cy="60" r="44" stroke={EDGE} strokeWidth="1.5" />
+        </g>
+      )}
     </svg>
   );
 }

@@ -32,32 +32,32 @@
   }
 }
 
-/* Compact 5-shape selector dock */
+/* Compact 8-shape selector dock */
 .selectorBar {
-  padding: 10px 12px;
+  padding: 8px 10px;
   background: var(--bg-panel);
   border-top: 1px solid var(--border-light);
 }
 
 .shapeTabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 
   @media (max-width: 520px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .shapeTab {
   min-width: 0;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 6px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-light);
   background: var(--bg-secondary);
   color: var(--fg-secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;

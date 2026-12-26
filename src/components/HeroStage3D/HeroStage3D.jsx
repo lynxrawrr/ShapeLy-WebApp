@@ -54,7 +54,7 @@ export default function HeroStage3D({ activeShapeKey, onSelectShape }) {
         <div ref={mountRef} className={s.canvasMount} />
       </div>
 
-      {/* Compact 5-Shape Selector */}
+      {/* Compact 8-Shape Selector */}
       <div className={s.selectorBar}>
         <div
           className={s.shapeTabs}

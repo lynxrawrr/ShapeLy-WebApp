@@ -1,15 +1,18 @@
 /* Shape init functions */
 import { initCube } from "../shapes/cube/initCube.js";
 import { initCuboid } from "../shapes/cuboid/initCuboid.js";
+import { initTriangularPrism } from "../shapes/triangular-prism/initTriangularPrism.js";
 import { initCylinder } from "../shapes/cylinder/initCylinder.js";
 import { initCone } from "../shapes/cone/initCone.js";
 import { initPyramid } from "../shapes/pyramid/initPyramid.js";
+import { initTriangularPyramid } from "../shapes/triangular-pyramid/initTriangularPyramid.js";
+import { initSphere } from "../shapes/sphere/initSphere.js";
 
 /* Icons */
 import { FiBox } from "react-icons/fi";
 import { LuCuboid, LuCone } from "react-icons/lu";
 import { GrCube } from "react-icons/gr";
-import { TbCylinder, TbPyramid } from "react-icons/tb";
+import { TbCylinder, TbPrism, TbPyramid, TbSphere } from "react-icons/tb";
 
 /* Shapes registry */
 export const SHAPES = [
@@ -63,6 +66,95 @@ export const SHAPES = [
         "p = 15\u00A0cm, l = 10\u00A0cm, t = 8\u00A0cm",
         "V = 15 × 10 × 8 = 1200\u00A0cm³",
         "Lp = 2(pl + pt + lt) = 700\u00A0cm²",
+      ],
+    },
+  },
+
+  {
+    key: "triangular-prism",
+    title: "Prisma Segitiga",
+    category: "sisi-datar",
+    categoryLabel: "Sisi Datar",
+    hasTop: true,
+    lateralLabel: "Sisi Tegak",
+    icon: TbPrism,
+    desc: "Bangun ruang sisi datar dengan alas dan tutup segitiga sama kaki yang kongruen serta tiga sisi tegak persegi panjang.",
+    initFn: initTriangularPrism,
+    dimensions: [
+      { key: "a", label: "Alas Segitiga (a)", min: 6, max: 20, step: 1, default: 12, unit: "cm" },
+      { key: "ta", label: "Tinggi Alas (tₐ)", min: 6, max: 18, step: 1, default: 10, unit: "cm" },
+      { key: "t", label: "Tinggi Prisma (t)", min: 8, max: 24, step: 1, default: 16, unit: "cm" },
+    ],
+    formulas: [
+      { label: "Volume", value: "V = Lₐ × t", highlightKey: "volume" },
+      { label: "Luas Selimut", value: "Ls = (a + 2k) × t", highlightKey: "lateralArea" },
+      { label: "Luas Permukaan", value: "Lp = 2Lₐ + (a + 2k) × t", highlightKey: "surfaceArea" },
+    ],
+    defaultExample: {
+      lines: [
+        "a = 12\u00A0cm, tₐ = 10\u00A0cm, t = 16\u00A0cm",
+        "Lₐ = (1/2) × 12 × 10 = 60.00\u00A0cm², k = 11.66\u00A0cm",
+        "V = Lₐ × t = 960.00\u00A0cm³",
+        "Ls = (a + 2k) × t = 565.18\u00A0cm²",
+        "Lp = 2Lₐ + Ls = 685.18\u00A0cm²",
+      ],
+    },
+  },
+
+  {
+    key: "pyramid",
+    title: "Limas Persegi",
+    category: "sisi-datar",
+    categoryLabel: "Sisi Datar",
+    hasTop: false,
+    lateralLabel: "Sisi Tegak",
+    icon: TbPyramid,
+    desc: "Bangun ruang sisi datar dengan alas persegi dan empat sisi tegak berbentuk segitiga yang bertemu di titik puncak.",
+    initFn: initPyramid,
+    dimensions: [
+      { key: "s", label: "Sisi Alas (s)", min: 6, max: 20, step: 1, default: 12, unit: "cm" },
+      { key: "t", label: "Tinggi (t)", min: 6, max: 24, step: 1, default: 14, unit: "cm" },
+    ],
+    formulas: [
+      { label: "Volume", value: "V = (1/3) × s² × t", highlightKey: "volume" },
+      { label: "Tinggi Sisi Tegak", value: "tₛ = √((s/2)² + t²)", highlightKey: "slantTriangleHeight" },
+      { label: "Luas Permukaan", value: "Lp = s² + 2 × s × tₛ", highlightKey: "surfaceArea" },
+    ],
+    defaultExample: {
+      lines: [
+        "s = 12\u00A0cm, t = 14\u00A0cm",
+        "tₛ = √(6² + 14²) = 15.23\u00A0cm",
+        "V = (1/3) × 12² × 14 = 672.00\u00A0cm³",
+        "Lp = 12² + 2 × 12 × 15.23 = 509.56\u00A0cm²",
+      ],
+    },
+  },
+
+  {
+    key: "triangular-pyramid",
+    title: "Limas Segitiga",
+    category: "sisi-datar",
+    categoryLabel: "Sisi Datar",
+    hasTop: false,
+    lateralLabel: "Sisi Tegak",
+    icon: TbPyramid,
+    desc: "Bangun ruang sisi datar beraturan dengan alas segitiga sama sisi dan tiga sisi tegak segitiga yang bertemu di puncak.",
+    initFn: initTriangularPyramid,
+    dimensions: [
+      { key: "s", label: "Rusuk Alas (s)", min: 6, max: 20, step: 1, default: 12, unit: "cm" },
+      { key: "t", label: "Tinggi (t)", min: 8, max: 24, step: 1, default: 14, unit: "cm" },
+    ],
+    formulas: [
+      { label: "Volume", value: "V = (1/3) × Lₐ × t", highlightKey: "volume" },
+      { label: "Tinggi Sisi Tegak", value: "tₛ = √(r_in² + t²)", highlightKey: "slantTriangleHeight" },
+      { label: "Luas Permukaan", value: "Lp = Lₐ + (3/2) × s × tₛ", highlightKey: "surfaceArea" },
+    ],
+    defaultExample: {
+      lines: [
+        "s = 12\u00A0cm, t = 14\u00A0cm",
+        "Lₐ = (√3/4)s² = 62.35\u00A0cm², tₛ = 14.42\u00A0cm",
+        "V = (1/3) × Lₐ × t = 290.98\u00A0cm³",
+        "Lp = Lₐ + (3/2) × s × tₛ = 321.95\u00A0cm²",
       ],
     },
   },
@@ -128,30 +220,39 @@ export const SHAPES = [
   },
 
   {
-    key: "pyramid",
-    title: "Limas",
-    category: "sisi-datar",
-    categoryLabel: "Sisi Datar",
+    key: "sphere",
+    title: "Bola",
+    category: "sisi-lengkung",
+    categoryLabel: "Sisi Lengkung",
     hasTop: false,
-    lateralLabel: "Sisi Tegak",
-    icon: TbPyramid,
-    desc: "Bangun ruang sisi datar dengan alas persegi dan empat sisi tegak berbentuk segitiga yang bertemu di titik puncak.",
-    initFn: initPyramid,
+    lateralLabel: "Permukaan",
+    legendItems: [
+      { role: "lateral", label: "Permukaan" },
+      { role: "base", label: "Penampang" },
+    ],
+    progressControl: {
+      title: "Irisan Bola",
+      closeLabel: "Tutup",
+      openLabel: "Belah",
+      infoDisabledHint: "Tutup kembali bola untuk melihat info unsur.",
+    },
+    icon: TbSphere,
+    desc: "Bangun ruang sisi lengkung sempurna dengan seluruh titik pada permukaan berjarak sama dari titik pusat.",
+    initFn: initSphere,
     dimensions: [
-      { key: "s", label: "Sisi Alas (s)", min: 6, max: 20, step: 1, default: 12, unit: "cm" },
-      { key: "t", label: "Tinggi (t)", min: 6, max: 24, step: 1, default: 14, unit: "cm" },
+      { key: "r", label: "Jari-jari (r)", min: 4, max: 16, step: 1, default: 10, unit: "cm" },
     ],
     formulas: [
-      { label: "Volume", value: "V = (1/3) × s² × t", highlightKey: "volume" },
-      { label: "Tinggi Sisi Tegak", value: "tₛ = √((s/2)² + t²)", highlightKey: "slantTriangleHeight" },
-      { label: "Luas Permukaan", value: "Lp = s² + 2 × s × tₛ", highlightKey: "surfaceArea" },
+      { label: "Volume", value: "V = (4/3)πr³", highlightKey: "volume" },
+      { label: "Luas Permukaan", value: "Lp = 4πr²", highlightKey: "surfaceArea" },
+      { label: "Luas Penampang", value: "L₀ = πr²", highlightKey: "crossSection" },
     ],
     defaultExample: {
       lines: [
-        "s = 12\u00A0cm, t = 14\u00A0cm",
-        "tₛ = √(6² + 14²) = 15.23\u00A0cm",
-        "V = (1/3) × 12² × 14 = 672.00\u00A0cm³",
-        "Lp = 12² + 2 × 12 × 15.23 = 509.56\u00A0cm²",
+        "r = 10\u00A0cm",
+        "V = (4/3)πr³ = 4188.79\u00A0cm³",
+        "Lp = 4πr² = 1256.64\u00A0cm²",
+        "L₀ = πr² = 314.16\u00A0cm²",
       ],
     },
   },

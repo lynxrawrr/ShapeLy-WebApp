@@ -23,6 +23,19 @@ const MATERIAL_MODES = [
   { id: "wireframe", label: "Wireframe" },
 ];
 
+const DEFAULT_PROGRESS_CONTROL = {
+  title: "Jaring-Jaring",
+  closeLabel: "Lipat",
+  openLabel: "Buka",
+  infoDisabledHint: "Lipat kembali bangun untuk melihat info unsur.",
+};
+
+const SWATCH_CLASS_BY_ROLE = {
+  base: "swatchBase",
+  top: "swatchTop",
+  lateral: "swatchLateral",
+};
+
 function buildDefaultDims(dimensions) {
   return Object.fromEntries(dimensions.map((d) => [d.key, d.default]));
 }
@@ -34,10 +47,24 @@ export default function ShapeViewerPage({
   dimensions = [],
   hasTop = true,
   lateralLabel = "Sisi Tegak",
+  legendItems,
+  progressControl,
   formulaTitle = "Rumus",
   formulas = [],
   defaultExample = { lines: [] },
 }) {
+  const controlCopy = {
+    ...DEFAULT_PROGRESS_CONTROL,
+    ...(progressControl ?? {}),
+  };
+
+  const resolvedLegend =
+    legendItems ??
+    [
+      { role: "base", label: "Alas" },
+      ...(hasTop ? [{ role: "top", label: "Tutup" }] : []),
+      { role: "lateral", label: lateralLabel },
+    ];
   const isDesktop = useIsDesktop(1100);
   useBodyScrollLock(isDesktop);
 
@@ -197,11 +224,11 @@ export default function ShapeViewerPage({
         {/* Left Controls */}
         <aside className={s.sidebarLeft} aria-label="Panel kendali 3D">
           <div className={s.sidebarContent}>
-            {/* Jaring-Jaring Continuous Slider */}
+            {/* Progress Continuous Slider */}
             <section className={s.controlSection}>
               <div className={s.sectionHead}>
                 <label htmlFor="net-progress-slider" className={s.panelTitle}>
-                  Jaring-Jaring
+                  {controlCopy.title}
                 </label>
                 <span className={s.percentBadge}>{netPercent}%</span>
               </div>
@@ -224,14 +251,14 @@ export default function ShapeViewerPage({
                   className={s.btnOutline}
                   onClick={() => apiRef.current?.fold?.()}
                 >
-                  Lipat
+                  {controlCopy.closeLabel}
                 </button>
                 <button
                   type="button"
                   className={s.btnPrimary}
                   onClick={() => apiRef.current?.unfold?.()}
                 >
-                  Buka
+                  {controlCopy.openLabel}
                 </button>
               </div>
             </section>
@@ -346,29 +373,15 @@ export default function ShapeViewerPage({
               </div>
 
               <div className={s.legend} aria-label="Legenda warna sisi bangun">
-                <span className={s.legendItem}>
-                  <span
-                    className={`${s.swatch} ${s.swatchBase}`}
-                    aria-hidden="true"
-                  />
-                  Alas
-                </span>
-                {hasTop && (
-                  <span className={s.legendItem}>
+                {resolvedLegend.map((item) => (
+                  <span key={`${item.role}-${item.label}`} className={s.legendItem}>
                     <span
-                      className={`${s.swatch} ${s.swatchTop}`}
+                      className={`${s.swatch} ${s[SWATCH_CLASS_BY_ROLE[item.role] ?? "swatchLateral"]}`}
                       aria-hidden="true"
                     />
-                    Tutup
+                    {item.label}
                   </span>
-                )}
-                <span className={s.legendItem}>
-                  <span
-                    className={`${s.swatch} ${s.swatchLateral}`}
-                    aria-hidden="true"
-                  />
-                  {lateralLabel}
-                </span>
+                ))}
               </div>
             </section>
 
@@ -394,7 +407,7 @@ export default function ShapeViewerPage({
 
                 {isUnfolded && (
                   <p className={s.disabledHint}>
-                    Lipat kembali bangun untuk melihat info unsur.
+                    {controlCopy.infoDisabledHint}
                   </p>
                 )}
 

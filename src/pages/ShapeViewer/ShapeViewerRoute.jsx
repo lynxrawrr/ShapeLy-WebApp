@@ -17,6 +17,8 @@ export default function ShapeViewerRoute() {
       dimensions={cfg.dimensions ?? []}
       hasTop={cfg.hasTop ?? true}
       lateralLabel={cfg.lateralLabel ?? "Sisi Tegak"}
+      legendItems={cfg.legendItems}
+      progressControl={cfg.progressControl}
       formulaTitle={`Rumus ${cfg.title}`}
       formulas={cfg.formulas ?? []}
       defaultExample={cfg.defaultExample ?? { lines: [] }}

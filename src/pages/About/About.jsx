@@ -35,7 +35,7 @@ export default function About() {
 
           <div
             className={styles.visualStrip}
-            aria-label="Ilustrasi 5 bangun ruang dan legenda warna semantik"
+            aria-label="Ilustrasi 8 bangun ruang dan legenda warna semantik"
           >
             <div className={styles.shapesRow}>
               {SHAPES.map((shape) => (

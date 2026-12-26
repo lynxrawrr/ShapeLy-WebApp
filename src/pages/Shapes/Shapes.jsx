@@ -19,8 +19,6 @@ export default function Shapes() {
       ? SHAPES
       : SHAPES.filter((item) => item.category === activeFilter);
 
-  const isTwoCol = activeFilter === "sisi-lengkung";
-
   return (
     <div className={s.page}>
       <div className="container">
@@ -55,7 +53,7 @@ export default function Shapes() {
           </div>
         </header>
 
-        <div className={`${s.grid} ${isTwoCol ? s.gridTwo : ""}`}>
+        <div className={s.grid}>
           {filteredShapes.map((shape) => {
             const vol = shape.formulas?.find((f) => f.label === "Volume");
             const lp = shape.formulas?.find((f) => f.label === "Luas Permukaan");
@@ -111,18 +109,21 @@ export default function Shapes() {
               <div className={s.summaryBody}>
                 <h2 className={s.summaryTitle}>Ringkasan Kategori</h2>
                 <p className={s.summaryDesc}>
-                  Kelima bangun di atas terbagi menjadi dua kelompok utama
+                  Kedelapan bangun di atas terbagi menjadi dua kelompok utama
                   berdasarkan bentuk sisi penyusunnya.
                 </p>
 
                 <dl className={s.summaryList}>
                   <div>
-                    <dt>3 Bangun Sisi Datar</dt>
-                    <dd>Kubus, Balok, dan Limas</dd>
+                    <dt>5 Bangun Sisi Datar</dt>
+                    <dd>
+                      Kubus, Balok, Prisma Segitiga, Limas Persegi, dan Limas
+                      Segitiga
+                    </dd>
                   </div>
                   <div>
-                    <dt>2 Bangun Sisi Lengkung</dt>
-                    <dd>Tabung dan Kerucut</dd>
+                    <dt>3 Bangun Sisi Lengkung</dt>
+                    <dd>Tabung, Kerucut, dan Bola</dd>
                   </div>
                 </dl>
 
