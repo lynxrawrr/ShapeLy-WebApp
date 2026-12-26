@@ -9,11 +9,13 @@ import {
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -1.6;
+const SCALE = 0.15;
 
 export function initPyramid({
   mountEl,
   initialTheme = "light",
   initialMaterialMode = "acrylic",
+  initialDimensions,
   autoRotate = false,
   enableZoom = true,
   heroFraming = false,
@@ -58,9 +60,11 @@ export function initPyramid({
   const lateralMat = appearance.createFaceMaterial("lateral");
   const edgeMat = appearance.createEdgeMaterial();
 
-  /* Params */
-  let halfSide = 1;
-  let height = 2;
+  /* Params (in cm, mapped via SCALE to Three.js units) */
+  let sCm = THREE.MathUtils.clamp(Number(initialDimensions?.s) || 12, 6, 20);
+  let tCm = THREE.MathUtils.clamp(Number(initialDimensions?.t) || 14, 6, 24);
+  let halfSide = (sCm * SCALE) / 2;
+  let height = tCm * SCALE;
 
   /* Animation state */
   let animating = false;
@@ -82,9 +86,11 @@ export function initPyramid({
     return label;
   }
 
-  const labelVertex = createInfoLabel("Titik Puncak");
-  const labelEdge = createInfoLabel("Rusuk Alas (s)");
-  const labelFace = createInfoLabel("Sisi Tegak (tₛ)");
+  const labelVertex = createInfoLabel(`Titik Puncak (t = ${tCm}\u00A0cm)`);
+  const labelEdge = createInfoLabel(`Rusuk Alas (s = ${sCm}\u00A0cm)`);
+  const labelFace = createInfoLabel(
+    `Sisi Tegak (tₛ = ${Math.hypot(sCm / 2, tCm).toFixed(1)}\u00A0cm)`
+  );
 
   infoLabels.push(
     {
@@ -99,7 +105,8 @@ export function initPyramid({
     },
     {
       element: labelFace,
-      getPos: () => new THREE.Vector3(halfSide * 0.55, height * 0.45, -halfSide * 0.2),
+      getPos: () =>
+        new THREE.Vector3(halfSide * 0.55, height * 0.45, -halfSide * 0.2),
       offset: { x: 16, y: -4 },
     }
   );
@@ -187,7 +194,8 @@ export function initPyramid({
   }
 
   function applyProgress(p) {
-    const maxAngle = Math.PI / 1.69;
+    // Exact dihedral unfold angle so all 4 triangles lie flat at y = 0 when p = 1 for any (s, t)
+    const maxAngle = Math.PI - Math.atan2(height, halfSide);
     const targetAngle = p * maxAngle;
 
     sideData.forEach((side) => {
@@ -199,14 +207,19 @@ export function initPyramid({
       side.group.setRotationFromQuaternion(q);
     });
 
-    groundObjectToGrid(pyramidGroup, GRID_Y, 0.01);
+    pyramidGroup.updateMatrixWorld(true);
+    groundObjectToGrid(pyramidGroup, GRID_Y, 0.04);
   }
 
   function emitExample() {
-    const s = halfSide * 2 * 5;
-    const t = height * 5;
+    const s = sCm;
+    const t = tCm;
 
-    const ts = Math.hypot(s / 2, t);
+    const halfSCm = s / 2;
+    const halfSLabel = Number.isInteger(halfSCm)
+      ? halfSCm.toFixed(0)
+      : halfSCm.toFixed(1);
+    const ts = Math.hypot(halfSCm, t);
     const baseArea = s * s;
     const V = (baseArea * t) / 3;
     const Lp = baseArea + 2 * s * ts;
@@ -214,22 +227,26 @@ export function initPyramid({
     onExampleChange?.({
       lines: [
         `s = ${s.toFixed(0)}\u00A0cm, t = ${t.toFixed(0)}\u00A0cm`,
-        `tₛ = √(${(s / 2).toFixed(1)}² + ${t.toFixed(0)}²) = ${ts.toFixed(2)}\u00A0cm`,
+        `tₛ = √(${halfSLabel}² + ${t.toFixed(0)}²) = ${ts.toFixed(2)}\u00A0cm`,
         `V = (1/3) × ${s.toFixed(0)}² × ${t.toFixed(0)} = ${V.toFixed(2)}\u00A0cm³`,
         `Lp = ${s.toFixed(0)}² + 2 × ${s.toFixed(0)} × ${ts.toFixed(2)} = ${Lp.toFixed(2)}\u00A0cm²`,
       ],
     });
   }
 
-  function buildPyramid(size, h) {
+  function buildPyramid() {
     scene.remove(pyramidGroup);
     disposeGroup(pyramidGroup);
+
+    halfSide = (sCm * SCALE) / 2;
+    height = tCm * SCALE;
 
     pyramidGroup = new THREE.Group();
     rotationAxes.length = 0;
     sideData.length = 0;
 
-    const s = size;
+    const s = halfSide;
+    const h = height;
 
     const v0 = [s, 0, s];
     const v1 = [s, 0, -s];
@@ -270,8 +287,14 @@ export function initPyramid({
       { group: side4, axisIndex: 3, dir: 1 }
     );
 
+    const ts = Math.hypot(sCm / 2, tCm);
+    labelVertex.textContent = `Titik Puncak (t = ${tCm}\u00A0cm)`;
+    labelEdge.textContent = `Rusuk Alas (s = ${sCm}\u00A0cm)`;
+    labelFace.textContent = `Sisi Tegak (tₛ = ${ts.toFixed(1)}\u00A0cm)`;
+
     applyProgress(progress);
     emitExample();
+    updateInfoLabels();
   }
 
   function resize() {
@@ -283,7 +306,7 @@ export function initPyramid({
   }
 
   resize();
-  buildPyramid(halfSide, height);
+  buildPyramid();
   if (heroFraming) {
     frameObjectForHero(camera, controls, pyramidGroup);
   }
@@ -319,6 +342,16 @@ export function initPyramid({
   const stopResize = observeContainerResize(mountEl, resize);
 
   /* API */
+  function setDimensions(dims = {}) {
+    if (dims.s !== undefined) {
+      sCm = THREE.MathUtils.clamp(Number(dims.s) || 12, 6, 20);
+    }
+    if (dims.t !== undefined) {
+      tCm = THREE.MathUtils.clamp(Number(dims.t) || 14, 6, 24);
+    }
+    buildPyramid();
+  }
+
   function setProgress(value) {
     stopAutoRotate();
     const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
@@ -367,36 +400,6 @@ export function initPyramid({
     controls.update();
   }
 
-  function addSize() {
-    if (halfSide >= 2) return;
-
-    halfSide += 0.1;
-    height += 0.2;
-
-    animating = false;
-    progress = 0;
-    targetProgress = 0;
-    reportProgress(0);
-    setInfoVisible(false);
-
-    buildPyramid(halfSide, height);
-  }
-
-  function reduceSize() {
-    if (halfSide <= 0.51) return;
-
-    halfSide -= 0.1;
-    height = Math.max(0.6, height - 0.2);
-
-    animating = false;
-    progress = 0;
-    targetProgress = 0;
-    reportProgress(0);
-    setInfoVisible(false);
-
-    buildPyramid(halfSide, height);
-  }
-
   function resetView() {
     camera.position.set(6.5, 5.2, 6.8);
     controls.target.set(0, -0.4, 0);
@@ -425,13 +428,12 @@ export function initPyramid({
     unfold,
     fold,
     setProgress,
+    setDimensions,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,
-    addSize,
-    reduceSize,
     resetView,
     destroy,
   };

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   FiChevronLeft,
@@ -23,10 +23,15 @@ const MATERIAL_MODES = [
   { id: "wireframe", label: "Wireframe" },
 ];
 
+function buildDefaultDims(dimensions) {
+  return Object.fromEntries(dimensions.map((d) => [d.key, d.default]));
+}
+
 export default function ShapeViewerPage({
   shapeKey,
   title,
   initFn,
+  dimensions = [],
   hasTop = true,
   lateralLabel = "Sisi Tegak",
   formulaTitle = "Rumus",
@@ -41,6 +46,8 @@ export default function ShapeViewerPage({
   const canvasWindowRef = useRef(null);
   const apiRef = useRef(null);
 
+  const defaultDims = useMemo(() => buildDefaultDims(dimensions), [dimensions]);
+  const [dims, setDims] = useState(() => buildDefaultDims(dimensions));
   const [example, setExample] = useState(defaultExample);
   const [netPercent, setNetPercent] = useState(0);
   const [materialMode, setMaterialMode] = useState("acrylic");
@@ -50,22 +57,28 @@ export default function ShapeViewerPage({
 
   const initialThemeRef = useRef(theme);
   const initialModeRef = useRef(materialMode);
+  const initialDimsRef = useRef(dims);
 
   useEffect(() => {
     if (!mountRef.current) return;
 
-    apiRef.current = initFn({
+    const api = initFn({
       mountEl: mountRef.current,
       initialTheme: initialThemeRef.current,
       initialMaterialMode: initialModeRef.current,
+      initialDimensions: initialDimsRef.current,
       onExampleChange: setExample,
       onProgressChange: (p) => setNetPercent(Math.round(p * 100)),
       onInfoChange: setInfoActive,
     });
 
+    apiRef.current = api;
+
     return () => {
-      apiRef.current?.destroy?.();
-      apiRef.current = null;
+      api?.destroy?.();
+      if (apiRef.current === api) {
+        apiRef.current = null;
+      }
     };
   }, [initFn]);
 
@@ -92,11 +105,26 @@ export default function ShapeViewerPage({
 
   const { prev, next } = getShapeNav(shapeKey);
   const isUnfolded = netPercent > 0;
+  const isDefaultDims = dimensions.every((d) => dims[d.key] === d.default);
 
   function handleSliderChange(e) {
     const pct = Number(e.target.value);
     setNetPercent(pct);
     apiRef.current?.setProgress?.(pct / 100);
+  }
+
+  function handleDimChange(key, value) {
+    const num = Number(value);
+    const nextDims = { ...dims, [key]: num };
+    setDims(nextDims);
+    initialDimsRef.current = nextDims;
+    apiRef.current?.setDimensions?.(nextDims);
+  }
+
+  function handleResetDims() {
+    setDims(defaultDims);
+    initialDimsRef.current = defaultDims;
+    apiRef.current?.setDimensions?.(defaultDims);
   }
 
   function handleToggleInfo() {
@@ -171,6 +199,67 @@ export default function ShapeViewerPage({
             </section>
 
             <div className={s.divider} />
+
+            {/* Individual Dimensions (CM) */}
+            {dimensions.length > 0 && (
+              <>
+                <section
+                  className={s.controlSection}
+                  aria-label="Dimensi bangun ruang dalam sentimeter"
+                >
+                  <div className={s.sectionHead}>
+                    <h2 className={s.panelTitle}>Dimensi (cm)</h2>
+                    <button
+                      type="button"
+                      className={s.resetDimsBtn}
+                      onClick={handleResetDims}
+                      disabled={isDefaultDims}
+                      aria-label="Reset dimensi ke nilai awal"
+                    >
+                      Reset
+                    </button>
+                  </div>
+
+                  <div className={s.dimList}>
+                    {dimensions.map((d) => {
+                      const val = dims[d.key] ?? d.default;
+                      return (
+                        <div key={d.key} className={s.dimItem}>
+                          <div className={s.dimHead}>
+                            <label
+                              htmlFor={`dim-${d.key}`}
+                              className={s.dimLabel}
+                            >
+                              {d.label}
+                            </label>
+                            <span className={s.dimValue}>
+                              {val}
+                              {"\u00A0"}
+                              {d.unit}
+                            </span>
+                          </div>
+                          <input
+                            id={`dim-${d.key}`}
+                            type="range"
+                            min={d.min}
+                            max={d.max}
+                            step={d.step}
+                            value={val}
+                            onChange={(e) =>
+                              handleDimChange(d.key, e.target.value)
+                            }
+                            className={s.rangeInput}
+                            aria-valuetext={`${val} sentimeter`}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <div className={s.divider} />
+              </>
+            )}
 
             {/* 3D Material Mode Switcher */}
             <section className={s.controlSection}>
@@ -250,65 +339,37 @@ export default function ShapeViewerPage({
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  className={s.btnSecondary}
-                  onClick={() => apiRef.current?.resetView?.()}
-                >
-                  <FiRefreshCw size={16} aria-hidden="true" />
-                  <span>Reset Kamera</span>
-                </button>
+                <div className={s.cameraRow}>
+                  <button
+                    type="button"
+                    className={s.btnSecondary}
+                    onClick={() => apiRef.current?.resetView?.()}
+                  >
+                    <FiRefreshCw size={15} aria-hidden="true" />
+                    <span>Reset Kamera</span>
+                  </button>
+
+                  <div className={s.zoomActions} role="group" aria-label="Kontrol zoom kamera">
+                    <button
+                      type="button"
+                      className={s.btnIcon}
+                      onClick={() => apiRef.current?.zoomIn?.()}
+                      aria-label="Perbesar kamera"
+                    >
+                      <FiPlus size={15} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className={s.btnIcon}
+                      onClick={() => apiRef.current?.zoomOut?.()}
+                      aria-label="Perkecil kamera"
+                    >
+                      <FiMinus size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </section>
-
-            <div className={s.divider} />
-
-            {/* Tuning */}
-            <div className={s.tuningGrid}>
-              <div className={s.tuningBlock}>
-                <span className={s.tuningLabel}>Zoom</span>
-                <div className={s.tuningActions}>
-                  <button
-                    type="button"
-                    className={s.btnIcon}
-                    onClick={() => apiRef.current?.zoomIn?.()}
-                    aria-label="Perbesar kamera"
-                  >
-                    <FiPlus aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={s.btnIcon}
-                    onClick={() => apiRef.current?.zoomOut?.()}
-                    aria-label="Perkecil kamera"
-                  >
-                    <FiMinus aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              <div className={s.tuningBlock}>
-                <span className={s.tuningLabel}>Ukuran</span>
-                <div className={s.tuningActions}>
-                  <button
-                    type="button"
-                    className={s.btnIcon}
-                    onClick={() => apiRef.current?.addSize?.()}
-                    aria-label="Perbesar ukuran bangun"
-                  >
-                    <FiPlus aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={s.btnIcon}
-                    onClick={() => apiRef.current?.reduceSize?.()}
-                    aria-label="Perkecil ukuran bangun"
-                  >
-                    <FiMinus aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            </div>
           </div>
 
           <div className={s.sidebarFooter}>
@@ -408,7 +469,7 @@ export default function ShapeViewerPage({
                   ))
                 ) : (
                   <span className={s.emptyState}>
-                    Ubah ukuran bangun untuk melihat simulasi hitungan.
+                    Ubah dimensi bangun untuk melihat simulasi hitungan.
                   </span>
                 )}
               </div>

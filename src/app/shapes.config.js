@@ -23,6 +23,9 @@ export const SHAPES = [
     icon: GrCube,
     desc: "Bangun ruang sisi datar dengan enam sisi persegi yang kongruen dan dua belas rusuk sama panjang.",
     initFn: initCube,
+    dimensions: [
+      { key: "s", label: "Sisi (s)", min: 4, max: 20, step: 1, default: 10, unit: "cm" },
+    ],
     formulas: [
       { label: "Volume", value: "V = s³" },
       { label: "Luas Permukaan", value: "Lp = 6 × s²" },
@@ -46,15 +49,20 @@ export const SHAPES = [
     icon: LuCuboid,
     desc: "Bangun ruang sisi datar dengan tiga pasang sisi persegi panjang yang berhadapan dan kongruen.",
     initFn: initCuboid,
+    dimensions: [
+      { key: "p", label: "Panjang (p)", min: 4, max: 24, step: 1, default: 15, unit: "cm" },
+      { key: "l", label: "Lebar (l)", min: 4, max: 24, step: 1, default: 10, unit: "cm" },
+      { key: "t", label: "Tinggi (t)", min: 4, max: 24, step: 1, default: 8, unit: "cm" },
+    ],
     formulas: [
       { label: "Volume", value: "V = p × l × t" },
       { label: "Luas Permukaan", value: "Lp = 2(pl + pt + lt)" },
     ],
     defaultExample: {
       lines: [
-        "p = 30\u00A0cm, l = 20\u00A0cm, t = 15\u00A0cm",
-        "V = 30 × 20 × 15 = 9000\u00A0cm³",
-        "Lp = 2(pl + pt + lt) = 2700\u00A0cm²",
+        "p = 15\u00A0cm, l = 10\u00A0cm, t = 8\u00A0cm",
+        "V = 15 × 10 × 8 = 1200\u00A0cm³",
+        "Lp = 2(pl + pt + lt) = 700\u00A0cm²",
       ],
     },
   },
@@ -69,6 +77,10 @@ export const SHAPES = [
     icon: TbCylinder,
     desc: "Bangun ruang sisi lengkung dengan dua lingkaran sejajar sebagai alas dan tutup, serta selimut berbentuk persegi panjang.",
     initFn: initCylinder,
+    dimensions: [
+      { key: "r", label: "Jari-jari (r)", min: 3, max: 14, step: 1, default: 8, unit: "cm" },
+      { key: "t", label: "Tinggi (t)", min: 6, max: 24, step: 1, default: 16, unit: "cm" },
+    ],
     formulas: [
       { label: "Volume", value: "V = πr²t" },
       { label: "Luas Selimut", value: "Ls = 2πrt" },
@@ -76,10 +88,10 @@ export const SHAPES = [
     ],
     defaultExample: {
       lines: [
-        "r = 15\u00A0cm, t = 30\u00A0cm",
-        "V = πr²t = 21206\u00A0cm³",
-        "Ls = 2πrt = 2827\u00A0cm²",
-        "Lp = 2πr(r + t) = 4241\u00A0cm²",
+        "r = 8\u00A0cm, t = 16\u00A0cm",
+        "V = πr²t = 3216.99\u00A0cm³",
+        "Ls = 2πrt = 804.25\u00A0cm²",
+        "Lp = 2πr(r + t) = 1206.37\u00A0cm²",
       ],
     },
   },
@@ -94,6 +106,10 @@ export const SHAPES = [
     icon: LuCone,
     desc: "Bangun ruang sisi lengkung dengan alas berbentuk lingkaran dan selimut yang bertemu pada satu titik puncak.",
     initFn: initCone,
+    dimensions: [
+      { key: "r", label: "Jari-jari (r)", min: 4, max: 14, step: 1, default: 8, unit: "cm" },
+      { key: "t", label: "Tinggi (t)", min: 8, max: 24, step: 1, default: 16, unit: "cm" },
+    ],
     formulas: [
       { label: "Volume", value: "V = (1/3)πr²t" },
       { label: "Garis Pelukis", value: "s = √(r² + t²)" },
@@ -102,11 +118,11 @@ export const SHAPES = [
     ],
     defaultExample: {
       lines: [
-        "r = 10\u00A0cm, t = 20\u00A0cm",
-        "s = √(10² + 20²) = 22.36\u00A0cm",
-        "V = (1/3)πr²t = 2094.40\u00A0cm³",
-        "Ls = πrs = 702.48\u00A0cm²",
-        "Lp = πr(r + s) = 1017.88\u00A0cm²",
+        "r = 8\u00A0cm, t = 16\u00A0cm",
+        "s = √(8² + 16²) = 17.89\u00A0cm",
+        "V = (1/3)πr²t = 1072.33\u00A0cm³",
+        "Ls = πrs = 449.59\u00A0cm²",
+        "Lp = πr(r + s) = 650.65\u00A0cm²",
       ],
     },
   },
@@ -121,6 +137,10 @@ export const SHAPES = [
     icon: TbPyramid,
     desc: "Bangun ruang sisi datar dengan alas persegi dan empat sisi tegak berbentuk segitiga yang bertemu di titik puncak.",
     initFn: initPyramid,
+    dimensions: [
+      { key: "s", label: "Sisi Alas (s)", min: 6, max: 20, step: 1, default: 12, unit: "cm" },
+      { key: "t", label: "Tinggi (t)", min: 6, max: 24, step: 1, default: 14, unit: "cm" },
+    ],
     formulas: [
       { label: "Volume", value: "V = (1/3) × s² × t" },
       { label: "Tinggi Sisi Tegak", value: "tₛ = √((s/2)² + t²)" },
@@ -128,10 +148,10 @@ export const SHAPES = [
     ],
     defaultExample: {
       lines: [
-        "s = 10\u00A0cm, t = 10\u00A0cm",
-        "tₛ = √(5² + 10²) = 11.18\u00A0cm",
-        "V = (1/3) × 10² × 10 = 333.33\u00A0cm³",
-        "Lp = 10² + 2 × 10 × 11.18 = 323.61\u00A0cm²",
+        "s = 12\u00A0cm, t = 14\u00A0cm",
+        "tₛ = √(6² + 14²) = 15.23\u00A0cm",
+        "V = (1/3) × 12² × 14 = 672.00\u00A0cm³",
+        "Lp = 12² + 2 × 12 × 15.23 = 509.56\u00A0cm²",
       ],
     },
   },

@@ -9,6 +9,7 @@ import {
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -1.6;
+const SCALE = 0.125;
 const RADIAL_SEGMENTS = 48;
 const HEIGHT_SEGMENTS = 4;
 const INTERNAL_RIB_COUNT = 12;
@@ -21,6 +22,7 @@ export function initCone({
   mountEl,
   initialTheme = "light",
   initialMaterialMode = "acrylic",
+  initialDimensions,
   autoRotate = false,
   enableZoom = true,
   heroFraming = false,
@@ -58,9 +60,11 @@ export function initCone({
   };
   controls.addEventListener("start", stopAutoRotate);
 
-  /* Params */
-  let radius = 1;
-  let height = 2;
+  /* Params (in cm, mapped via SCALE to Three.js units) */
+  let rCm = THREE.MathUtils.clamp(Number(initialDimensions?.r) || 8, 4, 14);
+  let tCm = THREE.MathUtils.clamp(Number(initialDimensions?.t) || 16, 8, 24);
+  let radius = rCm * SCALE;
+  let height = tCm * SCALE;
 
   /* Materials (outer edges in all modes, internal ribs only in wireframe) */
   const lateralMat = appearance.createFaceMaterial("lateral");
@@ -104,8 +108,10 @@ export function initCone({
   }
 
   const apexLabel = createInfoLabel("Titik Puncak");
-  const slantLabel = createInfoLabel("Garis Pelukis (s)");
-  const baseLabel = createInfoLabel("Alas (r)");
+  const slantLabel = createInfoLabel(
+    `Garis Pelukis (s = ${Math.hypot(rCm, tCm).toFixed(1)}\u00A0cm)`
+  );
+  const baseLabel = createInfoLabel(`Alas (r = ${rCm}\u00A0cm)`);
 
   infoLabels.push(
     {
@@ -164,8 +170,8 @@ export function initCone({
 
   /* Example */
   function emitExample() {
-    const r = radius * 10;
-    const t = height * 10;
+    const r = rCm;
+    const t = tCm;
     const s = Math.sqrt(r ** 2 + t ** 2);
     const v = (1 / 3) * Math.PI * r ** 2 * t;
     const ls = Math.PI * r * s;
@@ -236,6 +242,9 @@ export function initCone({
   function buildConeGeometry() {
     clearConeGroup();
 
+    radius = rCm * SCALE;
+    height = tCm * SCALE;
+
     // Stationary circular base at y = 0, tangent to lateral arc at (0, 0, +radius)
     const baseGeom = new THREE.CircleGeometry(radius, 64);
     baseMesh = new THREE.Mesh(baseGeom, baseMat);
@@ -292,6 +301,9 @@ export function initCone({
     );
     lateralInternalWire = new THREE.LineSegments(ribGeom, internalWireMat);
     coneGroup.add(lateralInternalWire);
+
+    slantLabel.textContent = `Garis Pelukis (s = ${Math.hypot(rCm, tCm).toFixed(1)}\u00A0cm)`;
+    baseLabel.textContent = `Alas (r = ${rCm}\u00A0cm)`;
 
     emitExample();
   }
@@ -388,6 +400,7 @@ export function initCone({
   function rebuildAll() {
     buildConeGeometry();
     applyProgress(progress);
+    updateInfoLabels();
   }
 
   /* Resize */
@@ -438,6 +451,16 @@ export function initCone({
   const stopResize = observeContainerResize(mountEl, resize);
 
   /* Controls API */
+  function setDimensions(dims = {}) {
+    if (dims.r !== undefined) {
+      rCm = THREE.MathUtils.clamp(Number(dims.r) || 8, 4, 14);
+    }
+    if (dims.t !== undefined) {
+      tCm = THREE.MathUtils.clamp(Number(dims.t) || 16, 8, 24);
+    }
+    rebuildAll();
+  }
+
   function setProgress(value) {
     stopAutoRotate();
     const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
@@ -486,34 +509,6 @@ export function initCone({
     controls.update();
   }
 
-  function addSize() {
-    if (radius >= 2.5) return;
-    radius += 0.1;
-    height += 0.2;
-
-    progress = 0;
-    targetProgress = 0;
-    animating = false;
-    reportProgress(0);
-    setInfoVisible(false);
-
-    rebuildAll();
-  }
-
-  function reduceSize() {
-    if (radius <= 0.3) return;
-    radius -= 0.1;
-    height = Math.max(0.6, height - 0.2);
-
-    progress = 0;
-    targetProgress = 0;
-    animating = false;
-    reportProgress(0);
-    setInfoVisible(false);
-
-    rebuildAll();
-  }
-
   function resetView() {
     camera.position.set(4.6, 4.0, 5.8);
     controls.target.set(0, -0.45, 0);
@@ -541,13 +536,12 @@ export function initCone({
     unfold,
     fold,
     setProgress,
+    setDimensions,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,
-    addSize,
-    reduceSize,
     resetView,
     destroy,
   };

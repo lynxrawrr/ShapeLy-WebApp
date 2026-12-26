@@ -9,11 +9,13 @@ import {
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -2.2;
+const SCALE = 0.15;
 
 export function initCuboid({
   mountEl,
   initialTheme = "light",
   initialMaterialMode = "acrylic",
+  initialDimensions,
   autoRotate = false,
   enableZoom = true,
   heroFraming = false,
@@ -54,10 +56,14 @@ export function initCuboid({
   const cuboidGroup = new THREE.Group();
   scene.add(cuboidGroup);
 
-  /* Params (p, l, t) in unit */
-  let length = 3;
-  let width = 2;
-  let height = 1.5;
+  /* Params (p, l, t in cm, mapped via SCALE to Three.js units) */
+  let pCm = THREE.MathUtils.clamp(Number(initialDimensions?.p) || 15, 4, 24);
+  let lCm = THREE.MathUtils.clamp(Number(initialDimensions?.l) || 10, 4, 24);
+  let tCm = THREE.MathUtils.clamp(Number(initialDimensions?.t) || 8, 4, 24);
+
+  let length = pCm * SCALE;
+  let width = lCm * SCALE;
+  let height = tCm * SCALE;
 
   /* Shared semantic materials */
   const roleMaterials = {
@@ -88,9 +94,9 @@ export function initCuboid({
     return label;
   }
 
-  const labelP = createInfoLabel("Panjang (p)");
-  const labelL = createInfoLabel("Lebar (l)");
-  const labelT = createInfoLabel("Tinggi (t)");
+  const labelP = createInfoLabel(`Panjang (p = ${pCm}\u00A0cm)`);
+  const labelL = createInfoLabel(`Lebar (l = ${lCm}\u00A0cm)`);
+  const labelT = createInfoLabel(`Tinggi (t = ${tCm}\u00A0cm)`);
 
   function getLabelPosP() {
     return new THREE.Vector3(-length * 0.2, -height / 2, width / 2);
@@ -103,7 +109,7 @@ export function initCuboid({
   }
 
   infoLabels.push(
-    { element: labelP, offset: { x: -102, y: 24 }, getWorldPos: getLabelPosP },
+    { element: labelP, offset: { x: -118, y: 24 }, getWorldPos: getLabelPosP },
     { element: labelL, offset: { x: 16, y: 10 }, getWorldPos: getLabelPosL },
     { element: labelT, offset: { x: 16, y: -18 }, getWorldPos: getLabelPosT }
   );
@@ -147,9 +153,9 @@ export function initCuboid({
 
   /* Example */
   function emitExample() {
-    const p = length * 10;
-    const l = width * 10;
-    const t = height * 10;
+    const p = pCm;
+    const l = lCm;
+    const t = tCm;
     const v = p * l * t;
     const lp = 2 * (p * l + p * t + l * t);
 
@@ -218,6 +224,10 @@ export function initCuboid({
   function buildCuboid() {
     clearFaces();
 
+    length = pCm * SCALE;
+    width = lCm * SCALE;
+    height = tCm * SCALE;
+
     const halfL = length / 2;
     const halfW = width / 2;
     const halfH = height / 2;
@@ -247,8 +257,13 @@ export function initCuboid({
       faces.push(face);
     });
 
+    labelP.textContent = `Panjang (p = ${pCm}\u00A0cm)`;
+    labelL.textContent = `Lebar (l = ${lCm}\u00A0cm)`;
+    labelT.textContent = `Tinggi (t = ${tCm}\u00A0cm)`;
+
     applyProgress(progress);
     emitExample();
+    updateInfoLabels();
   }
 
   /* Unfold math */
@@ -338,6 +353,19 @@ export function initCuboid({
   const stopResize = observeContainerResize(mountEl, resize);
 
   /* API */
+  function setDimensions(dims = {}) {
+    if (dims.p !== undefined) {
+      pCm = THREE.MathUtils.clamp(Number(dims.p) || 15, 4, 24);
+    }
+    if (dims.l !== undefined) {
+      lCm = THREE.MathUtils.clamp(Number(dims.l) || 10, 4, 24);
+    }
+    if (dims.t !== undefined) {
+      tCm = THREE.MathUtils.clamp(Number(dims.t) || 8, 4, 24);
+    }
+    buildCuboid();
+  }
+
   function setProgress(value) {
     stopAutoRotate();
     const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
@@ -386,36 +414,6 @@ export function initCuboid({
     controls.update();
   }
 
-  function addSize() {
-    if (length >= 5) return;
-    length += 0.2;
-    width += 0.15;
-    height += 0.1;
-
-    progress = 0;
-    targetProgress = 0;
-    animating = false;
-    reportProgress(0);
-    setInfoVisible(false);
-
-    buildCuboid();
-  }
-
-  function reduceSize() {
-    if (length <= 1.2) return;
-    length -= 0.2;
-    width = Math.max(0.8, width - 0.15);
-    height = Math.max(0.6, height - 0.1);
-
-    progress = 0;
-    targetProgress = 0;
-    animating = false;
-    reportProgress(0);
-    setInfoVisible(false);
-
-    buildCuboid();
-  }
-
   function resetView() {
     camera.position.set(6.2, 4.6, 8.8);
     controls.target.set(0, 0.2, 0);
@@ -443,13 +441,12 @@ export function initCuboid({
     unfold,
     fold,
     setProgress,
+    setDimensions,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,
-    addSize,
-    reduceSize,
     resetView,
     destroy,
   };

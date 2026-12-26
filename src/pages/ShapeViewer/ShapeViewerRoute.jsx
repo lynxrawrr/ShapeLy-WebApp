@@ -14,6 +14,7 @@ export default function ShapeViewerRoute() {
       shapeKey={cfg.key}
       title={cfg.title}
       initFn={cfg.initFn}
+      dimensions={cfg.dimensions ?? []}
       hasTop={cfg.hasTop ?? true}
       lateralLabel={cfg.lateralLabel ?? "Sisi Tegak"}
       formulaTitle={`Rumus ${cfg.title}`}

@@ -9,11 +9,13 @@ import {
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -2.5;
+const SCALE = 0.15;
 
 export function initCylinder({
   mountEl,
   initialTheme = "light",
   initialMaterialMode = "acrylic",
+  initialDimensions,
   autoRotate = false,
   enableZoom = true,
   heroFraming = false,
@@ -52,9 +54,11 @@ export function initCylinder({
   };
   controls.addEventListener("start", stopAutoRotate);
 
-  /* Params */
-  let radius = 1.5;
-  let height = 3;
+  /* Params (in cm, mapped via SCALE to Three.js units) */
+  let rCm = THREE.MathUtils.clamp(Number(initialDimensions?.r) || 8, 3, 14);
+  let tCm = THREE.MathUtils.clamp(Number(initialDimensions?.t) || 16, 6, 24);
+  let radius = rCm * SCALE;
+  let height = tCm * SCALE;
   const segments = 72;
 
   /* Semantic materials */
@@ -94,8 +98,8 @@ export function initCylinder({
     return label;
   }
 
-  const lblR = createInfoLabel("Jari-jari (r)");
-  const lblH = createInfoLabel("Tinggi (t)");
+  const lblR = createInfoLabel(`Jari-jari (r = ${rCm}\u00A0cm)`);
+  const lblH = createInfoLabel(`Tinggi (t = ${tCm}\u00A0cm)`);
   const lblTop = createInfoLabel("Tutup");
 
   labels.push(
@@ -122,19 +126,16 @@ export function initCylinder({
 
   /* Example */
   function updateFormulas() {
-    const rReal = radius * 10;
-    const tReal = height * 10;
-
-    const V = Math.PI * rReal * rReal * tReal;
-    const Ls = 2 * Math.PI * rReal * tReal;
-    const Lp = 2 * Math.PI * rReal * (rReal + tReal);
+    const V = Math.PI * rCm * rCm * tCm;
+    const Ls = 2 * Math.PI * rCm * tCm;
+    const Lp = 2 * Math.PI * rCm * (rCm + tCm);
 
     onExampleChange?.({
       lines: [
-        `r = ${rReal.toFixed(0)}\u00A0cm, t = ${tReal.toFixed(0)}\u00A0cm`,
-        `V = πr²t = ${V.toFixed(0)}\u00A0cm³`,
-        `Ls = 2πrt = ${Ls.toFixed(0)}\u00A0cm²`,
-        `Lp = 2πr(r + t) = ${Lp.toFixed(0)}\u00A0cm²`,
+        `r = ${rCm.toFixed(0)}\u00A0cm, t = ${tCm.toFixed(0)}\u00A0cm`,
+        `V = πr²t = ${V.toFixed(2)}\u00A0cm³`,
+        `Ls = 2πrt = ${Ls.toFixed(2)}\u00A0cm²`,
+        `Lp = 2πr(r + t) = ${Lp.toFixed(2)}\u00A0cm²`,
       ],
     });
   }
@@ -156,6 +157,9 @@ export function initCylinder({
 
   function createGeometry() {
     clearCylinderGroup();
+
+    radius = rCm * SCALE;
+    height = tCm * SCALE;
 
     cylinderGroup = new THREE.Group();
     cylinderGroup.position.y = 0.5;
@@ -225,6 +229,9 @@ export function initCylinder({
     botLine.position.y = -radius;
     cylinderGroup.add(bottomCap);
 
+    lblR.textContent = `Jari-jari (r = ${rCm}\u00A0cm)`;
+    lblH.textContent = `Tinggi (t = ${tCm}\u00A0cm)`;
+
     updateMeshPositions(easeInOutCubic(state.progress));
     updateFormulas();
     updateLabelsPositions();
@@ -259,12 +266,13 @@ export function initCylinder({
       bottomCap.rotation.x = THREE.MathUtils.lerp(Math.PI / 2, 0, t);
     }
 
-    groundObjectToGrid(cylinderGroup, GRID_Y, 0.01);
+    cylinderGroup.updateMatrixWorld(true);
+    groundObjectToGrid(cylinderGroup, GRID_Y, 0.02);
   }
 
   /* Labels */
   function updateLabelsPositions() {
-    if (!state.showInfo || state.progress > 0.001) {
+    if (!state.showInfo || state.progress > 0.001 || !cylinderGroup) {
       labels.forEach((l) => (l.el.style.display = "none"));
       return;
     }
@@ -339,6 +347,16 @@ export function initCylinder({
   const stopResize = observeContainerResize(mountEl, resize);
 
   /* API */
+  function setDimensions(dims = {}) {
+    if (dims.r !== undefined) {
+      rCm = THREE.MathUtils.clamp(Number(dims.r) || 8, 3, 14);
+    }
+    if (dims.t !== undefined) {
+      tCm = THREE.MathUtils.clamp(Number(dims.t) || 16, 6, 24);
+    }
+    createGeometry();
+  }
+
   function setProgress(value) {
     stopAutoRotate();
     const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
@@ -393,22 +411,6 @@ export function initCylinder({
     controls.update();
   }
 
-  function addSize() {
-    if (radius < 2.5) {
-      radius += 0.2;
-      height += 0.4;
-      createGeometry();
-    }
-  }
-
-  function reduceSize() {
-    if (radius > 0.5) {
-      radius -= 0.2;
-      height -= 0.4;
-      createGeometry();
-    }
-  }
-
   /* Cleanup */
   function destroy() {
     cancelAnimationFrame(raf);
@@ -430,13 +432,12 @@ export function initCylinder({
     unfold,
     fold,
     setProgress,
+    setDimensions,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,
-    addSize,
-    reduceSize,
     resetView,
     destroy,
   };

@@ -9,11 +9,13 @@ import {
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -1.6;
+const SCALE = 0.1;
 
 export function initCube({
   mountEl,
   initialTheme = "light",
   initialMaterialMode = "acrylic",
+  initialDimensions,
   autoRotate = false,
   enableZoom = true,
   heroFraming = false,
@@ -56,8 +58,9 @@ export function initCube({
   const cubeGroup = new THREE.Group();
   scene.add(cubeGroup);
 
-  /* Params */
-  let faceSize = 1;
+  /* Params (in cm, mapped via SCALE to Three.js units) */
+  let sCm = THREE.MathUtils.clamp(Number(initialDimensions?.s) || 10, 4, 20);
+  let faceSize = sCm * SCALE;
   let halfSize = faceSize / 2;
 
   /* Materials (Semantic roles: bottom=base, top=top, sides=lateral) */
@@ -175,7 +178,7 @@ export function initCube({
   }
 
   const vertexLabel = createInfoLabel("Titik Sudut (8)");
-  const edgeLabel = createInfoLabel("Rusuk s (12)");
+  const edgeLabel = createInfoLabel(`Rusuk (s = ${sCm}\u00A0cm)`);
   const faceLabel = createInfoLabel("Sisi (6)");
 
   infoLabels.push(
@@ -235,7 +238,7 @@ export function initCube({
 
   /* Example */
   function emitExample() {
-    const s = faceSize * 10;
+    const s = sCm;
     const v = s ** 3;
     const lp = 6 * s ** 2;
 
@@ -267,11 +270,13 @@ export function initCube({
       pivot.position.z = THREE.MathUtils.lerp(0, target.position.z, eased);
     });
 
+    cubeGroup.updateMatrixWorld(true);
     groundObjectToGrid(cubeGroup, GRID_Y, 0.01);
   }
 
   /* Size update */
   function updateCubeSize() {
+    faceSize = sCm * SCALE;
     halfSize = faceSize / 2;
     emitExample();
 
@@ -296,6 +301,7 @@ export function initCube({
     bottomFace.position.set(0, -halfSize, 0);
     backFace.position.set(0, 0, -halfSize);
 
+    edgeLabel.textContent = `Rusuk (s = ${sCm}\u00A0cm)`;
     infoLabels[0].position = new THREE.Vector3(halfSize, halfSize, -halfSize);
     infoLabels[1].position = new THREE.Vector3(halfSize, 0, halfSize);
     infoLabels[2].position = new THREE.Vector3(-halfSize - 0.01, 0, 0);
@@ -307,6 +313,7 @@ export function initCube({
     bottomPivot.userData.target.position = new THREE.Vector3(0, -faceSize, 0);
 
     applyProgress(progress);
+    updateInfoLabels();
   }
 
   /* Resize */
@@ -351,6 +358,12 @@ export function initCube({
   const stopResize = observeContainerResize(mountEl, resize);
 
   /* API */
+  function setDimensions(dims = {}) {
+    if (dims.s === undefined) return;
+    sCm = THREE.MathUtils.clamp(Number(dims.s) || 10, 4, 20);
+    updateCubeSize();
+  }
+
   function setProgress(value) {
     stopAutoRotate();
     const clamped = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
@@ -399,20 +412,6 @@ export function initCube({
     controls.update();
   }
 
-  function addSize() {
-    if (faceSize <= 2.5) {
-      faceSize += 0.1;
-      updateCubeSize();
-    }
-  }
-
-  function reduceSize() {
-    if (faceSize > 0.3) {
-      faceSize -= 0.1;
-      updateCubeSize();
-    }
-  }
-
   function resetView() {
     camera.position.set(4.4, 3.6, 6.4);
     controls.target.set(0, -0.2, 0);
@@ -446,13 +445,12 @@ export function initCube({
     unfold: unfoldNet,
     fold: foldNet,
     setProgress,
+    setDimensions,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,
     zoomIn,
     zoomOut,
-    addSize,
-    reduceSize,
     resetView,
     destroy,
   };

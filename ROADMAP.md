@@ -57,9 +57,9 @@ Acuan visual: [DESIGN.md](./DESIGN.md) (`Modern Textbook Editorial + Tactile Acr
 
 ---
 
-## Checklist Fase 2 (Backlog / Terkunci - Belum Dikerjakan Sekarang)
+## Checklist Fase 2
 
-- [ ] Input dimensi individual (`p/l/t`, `r/h`, `a`) dengan pembaruan pivot lipatan jaring-jaring dinamis.
+- [x] Input dimensi individual (`p/l/t`, `r/t`, `s`) dengan pembaruan pivot lipatan jaring-jaring dinamis (Fase 2.1).
 - [ ] Formula-to-3D highlight: hover pada variabel rumus di panel ikut menyalakan garis/sisi terkait pada model 3D.
 - [x] Hero 3D interaktif di halaman `Home` dengan lazy loading (dipindahkan dan diselesaikan pada Fase 1 sebagai bagian dari upgrade Swiss Tactile Geometry Lab).
 - [ ] Mode Kuis / Latihan interaktif (hitung volume/luas permukaan & tebak bangun dari jaring-jaring).
