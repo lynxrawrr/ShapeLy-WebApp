@@ -3,9 +3,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
   addStudioLights,
   createAppearanceController,
+  createInfoPin,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
+  positionInfoPin,
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -2.2;
@@ -80,39 +82,68 @@ export function initCuboid({
   let progress = 0;
   let lastReportedPercent = 0;
   const animationSpeed = 2;
+  let activeHighlight = null;
 
-  /* Info labels */
+  function updateHighlightVisuals() {
+    if (!activeHighlight) {
+      appearance.clearHighlight();
+      return;
+    }
+
+    if (activeHighlight === "volume") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "top", "lateral"], "volume");
+      return;
+    }
+
+    if (activeHighlight === "surfaceArea") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "top", "lateral"], "roles");
+      return;
+    }
+
+    if (["p", "l", "t"].includes(activeHighlight)) {
+      appearance.setHighlightedRoles(null);
+      if (progress <= 0.05) {
+        if (activeHighlight === "p") {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(-length / 2, -height / 2, width / 2),
+            new THREE.Vector3(length / 2, -height / 2, width / 2),
+            cuboidGroup.position
+          );
+        } else if (activeHighlight === "l") {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(length / 2, -height / 2, width / 2),
+            new THREE.Vector3(length / 2, -height / 2, -width / 2),
+            cuboidGroup.position
+          );
+        } else {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(length / 2, -height / 2, width / 2),
+            new THREE.Vector3(length / 2, height / 2, width / 2),
+            cuboidGroup.position
+          );
+        }
+      } else {
+        appearance.hideDimensionGuide();
+      }
+      return;
+    }
+
+    appearance.clearHighlight();
+  }
+
+  /* Info pins (exact 3D feature anchors) */
   let showInfo = false;
-  const infoLabels = [];
+  const pinP = createInfoPin(mountEl, `Panjang (p = ${pCm}\u00A0cm)`, "bottom");
+  const pinL = createInfoPin(mountEl, `Lebar (l = ${lCm}\u00A0cm)`, "right");
+  const pinT = createInfoPin(mountEl, `Tinggi (t = ${tCm}\u00A0cm)`, "right");
 
-  function createInfoLabel(text) {
-    const label = document.createElement("div");
-    label.className = "info-label";
-    label.textContent = text;
-    label.style.display = "none";
-    mountEl.appendChild(label);
-    return label;
-  }
-
-  const labelP = createInfoLabel(`Panjang (p = ${pCm}\u00A0cm)`);
-  const labelL = createInfoLabel(`Lebar (l = ${lCm}\u00A0cm)`);
-  const labelT = createInfoLabel(`Tinggi (t = ${tCm}\u00A0cm)`);
-
-  function getLabelPosP() {
-    return new THREE.Vector3(-length * 0.2, -height / 2, width / 2);
-  }
-  function getLabelPosL() {
-    return new THREE.Vector3(length / 2, -height / 2, 0);
-  }
-  function getLabelPosT() {
-    return new THREE.Vector3(length / 2, height * 0.35, -width / 2);
-  }
-
-  infoLabels.push(
-    { element: labelP, offset: { x: -118, y: 24 }, getWorldPos: getLabelPosP },
-    { element: labelL, offset: { x: 16, y: 10 }, getWorldPos: getLabelPosL },
-    { element: labelT, offset: { x: 16, y: -18 }, getWorldPos: getLabelPosT }
-  );
+  const infoPins = [
+    { pin: pinP, getPos: () => new THREE.Vector3(0, -height / 2, width / 2) },
+    { pin: pinL, getPos: () => new THREE.Vector3(length / 2, -height / 2, 0) },
+    { pin: pinT, getPos: () => new THREE.Vector3(length / 2, 0, -width / 2) },
+  ];
 
   function setInfoVisible(next) {
     if (showInfo !== next) {
@@ -124,22 +155,15 @@ export function initCuboid({
 
   function updateInfoLabels() {
     if (!showInfo || progress > 0.001) {
-      infoLabels.forEach((l) => (l.element.style.display = "none"));
+      infoPins.forEach(({ pin }) => (pin.element.style.display = "none"));
       return;
     }
 
     const rect = mountEl.getBoundingClientRect();
 
-    infoLabels.forEach((label) => {
-      const world = label.getWorldPos().clone().applyMatrix4(cuboidGroup.matrixWorld);
-      const v = world.project(camera);
-
-      const x = (v.x * 0.5 + 0.5) * rect.width;
-      const y = (v.y * -0.5 + 0.5) * rect.height;
-
-      label.element.style.left = `${x + label.offset.x}px`;
-      label.element.style.top = `${y + label.offset.y}px`;
-      label.element.style.display = "block";
+    infoPins.forEach(({ pin, getPos }) => {
+      const world = getPos().applyMatrix4(cuboidGroup.matrixWorld);
+      positionInfoPin(pin, world, camera, rect);
     });
   }
 
@@ -257,9 +281,9 @@ export function initCuboid({
       faces.push(face);
     });
 
-    labelP.textContent = `Panjang (p = ${pCm}\u00A0cm)`;
-    labelL.textContent = `Lebar (l = ${lCm}\u00A0cm)`;
-    labelT.textContent = `Tinggi (t = ${tCm}\u00A0cm)`;
+    pinP.setText(`Panjang (p = ${pCm}\u00A0cm)`);
+    pinL.setText(`Lebar (l = ${lCm}\u00A0cm)`);
+    pinT.setText(`Tinggi (t = ${tCm}\u00A0cm)`);
 
     applyProgress(progress);
     emitExample();
@@ -300,6 +324,7 @@ export function initCuboid({
 
     cuboidGroup.updateMatrixWorld(true);
     groundObjectToGrid(cuboidGroup, GRID_Y, 0.04);
+    updateHighlightVisuals();
   }
 
   /* Resize */
@@ -425,7 +450,7 @@ export function initCuboid({
     cancelAnimationFrame(raf);
     stopResize();
 
-    infoLabels.forEach((l) => l.element.remove());
+    infoPins.forEach(({ pin }) => pin.remove());
     clearFaces();
 
     controls.removeEventListener("start", stopAutoRotate);
@@ -437,11 +462,17 @@ export function initCuboid({
     }
   }
 
+  function setHighlight(target) {
+    activeHighlight = target || null;
+    updateHighlightVisuals();
+  }
+
   return {
     unfold,
     fold,
     setProgress,
     setDimensions,
+    setHighlight,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,

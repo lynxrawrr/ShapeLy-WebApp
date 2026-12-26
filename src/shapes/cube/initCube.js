@@ -3,9 +3,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
   addStudioLights,
   createAppearanceController,
+  createInfoPin,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
+  positionInfoPin,
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -1.6;
@@ -163,41 +165,63 @@ export function initCube({
   let lastReportedPercent = 0;
   const animationSpeed = 0.01;
   let targetProgress = 0;
+  let activeHighlight = null;
 
-  /* Info labels */
-  let showInfo = false;
-  const infoLabels = [];
+  function updateHighlightVisuals() {
+    if (!activeHighlight) {
+      appearance.clearHighlight();
+      return;
+    }
 
-  function createInfoLabel(text) {
-    const label = document.createElement("div");
-    label.className = "info-label";
-    label.textContent = text;
-    label.style.display = "none";
-    mountEl.appendChild(label);
-    return label;
+    if (activeHighlight === "volume") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "top", "lateral"], "volume");
+      return;
+    }
+
+    if (activeHighlight === "surfaceArea") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "top", "lateral"], "roles");
+      return;
+    }
+
+    if (activeHighlight === "s") {
+      appearance.setHighlightedRoles(null);
+      if (progress <= 0.05) {
+        appearance.showDimensionGuide(
+          new THREE.Vector3(-halfSize, -halfSize, halfSize),
+          new THREE.Vector3(halfSize, -halfSize, halfSize),
+          cubeGroup.position
+        );
+      } else {
+        appearance.hideDimensionGuide();
+      }
+      return;
+    }
+
+    appearance.clearHighlight();
   }
 
-  const vertexLabel = createInfoLabel("Titik Sudut (8)");
-  const edgeLabel = createInfoLabel(`Rusuk (s = ${sCm}\u00A0cm)`);
-  const faceLabel = createInfoLabel("Sisi (6)");
+  /* Info pins (exact 3D feature anchors) */
+  let showInfo = false;
+  const vertexPin = createInfoPin(mountEl, "Titik Sudut (8)", "right");
+  const edgePin = createInfoPin(mountEl, `Rusuk (s = ${sCm}\u00A0cm)`, "right");
+  const facePin = createInfoPin(mountEl, "Sisi (6)", "left");
 
-  infoLabels.push(
+  const infoPins = [
     {
-      element: vertexLabel,
-      position: new THREE.Vector3(halfSize, halfSize, -halfSize),
-      offset: { x: 14, y: -18 },
+      pin: vertexPin,
+      getPos: () => new THREE.Vector3(halfSize, halfSize, -halfSize),
     },
     {
-      element: edgeLabel,
-      position: new THREE.Vector3(halfSize, 0, halfSize),
-      offset: { x: 14, y: 10 },
+      pin: edgePin,
+      getPos: () => new THREE.Vector3(halfSize, 0, halfSize),
     },
     {
-      element: faceLabel,
-      position: new THREE.Vector3(-halfSize - 0.01, 0, 0),
-      offset: { x: -78, y: 6 },
-    }
-  );
+      pin: facePin,
+      getPos: () => new THREE.Vector3(0, 0, halfSize),
+    },
+  ];
 
   function setInfoVisible(next) {
     if (showInfo !== next) {
@@ -209,22 +233,15 @@ export function initCube({
 
   function updateInfoLabels() {
     if (!showInfo || progress > 0.001) {
-      infoLabels.forEach((label) => (label.element.style.display = "none"));
+      infoPins.forEach(({ pin }) => (pin.element.style.display = "none"));
       return;
     }
 
     const rect = mountEl.getBoundingClientRect();
 
-    infoLabels.forEach((label) => {
-      const world = label.position.clone().applyMatrix4(cubeGroup.matrixWorld);
-      const vector = world.project(camera);
-
-      const x = (vector.x * 0.5 + 0.5) * rect.width;
-      const y = (vector.y * -0.5 + 0.5) * rect.height;
-
-      label.element.style.left = x + label.offset.x + "px";
-      label.element.style.top = y + label.offset.y + "px";
-      label.element.style.display = "block";
+    infoPins.forEach(({ pin, getPos }) => {
+      const world = getPos().applyMatrix4(cubeGroup.matrixWorld);
+      positionInfoPin(pin, world, camera, rect);
     });
   }
 
@@ -272,6 +289,7 @@ export function initCube({
 
     cubeGroup.updateMatrixWorld(true);
     groundObjectToGrid(cubeGroup, GRID_Y, 0.01);
+    updateHighlightVisuals();
   }
 
   /* Size update */
@@ -301,10 +319,7 @@ export function initCube({
     bottomFace.position.set(0, -halfSize, 0);
     backFace.position.set(0, 0, -halfSize);
 
-    edgeLabel.textContent = `Rusuk (s = ${sCm}\u00A0cm)`;
-    infoLabels[0].position = new THREE.Vector3(halfSize, halfSize, -halfSize);
-    infoLabels[1].position = new THREE.Vector3(halfSize, 0, halfSize);
-    infoLabels[2].position = new THREE.Vector3(-halfSize - 0.01, 0, 0);
+    edgePin.setText(`Rusuk (s = ${sCm}\u00A0cm)`);
 
     frontPivot.userData.target.position = new THREE.Vector3(faceSize * 2, 0, 0);
     leftPivot.userData.target.position = new THREE.Vector3(-faceSize, 0, 0);
@@ -423,7 +438,7 @@ export function initCube({
     cancelAnimationFrame(raf);
     stopResize();
 
-    infoLabels.forEach((l) => l.element.remove());
+    infoPins.forEach(({ pin }) => pin.remove());
 
     allFaces.forEach((face) => {
       const mesh = face.children[0];
@@ -441,11 +456,17 @@ export function initCube({
     }
   }
 
+  function setHighlight(target) {
+    activeHighlight = target || null;
+    updateHighlightVisuals();
+  }
+
   return {
     unfold: unfoldNet,
     fold: foldNet,
     setProgress,
     setDimensions,
+    setHighlight,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,

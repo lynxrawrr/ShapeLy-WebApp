@@ -27,8 +27,8 @@ export const SHAPES = [
       { key: "s", label: "Sisi (s)", min: 4, max: 20, step: 1, default: 10, unit: "cm" },
     ],
     formulas: [
-      { label: "Volume", value: "V = s³" },
-      { label: "Luas Permukaan", value: "Lp = 6 × s²" },
+      { label: "Volume", value: "V = s³", highlightKey: "volume" },
+      { label: "Luas Permukaan", value: "Lp = 6 × s²", highlightKey: "surfaceArea" },
     ],
     defaultExample: {
       lines: [
@@ -55,8 +55,8 @@ export const SHAPES = [
       { key: "t", label: "Tinggi (t)", min: 4, max: 24, step: 1, default: 8, unit: "cm" },
     ],
     formulas: [
-      { label: "Volume", value: "V = p × l × t" },
-      { label: "Luas Permukaan", value: "Lp = 2(pl + pt + lt)" },
+      { label: "Volume", value: "V = p × l × t", highlightKey: "volume" },
+      { label: "Luas Permukaan", value: "Lp = 2(pl + pt + lt)", highlightKey: "surfaceArea" },
     ],
     defaultExample: {
       lines: [
@@ -82,9 +82,9 @@ export const SHAPES = [
       { key: "t", label: "Tinggi (t)", min: 6, max: 24, step: 1, default: 16, unit: "cm" },
     ],
     formulas: [
-      { label: "Volume", value: "V = πr²t" },
-      { label: "Luas Selimut", value: "Ls = 2πrt" },
-      { label: "Luas Permukaan", value: "Lp = 2πr(r + t)" },
+      { label: "Volume", value: "V = πr²t", highlightKey: "volume" },
+      { label: "Luas Selimut", value: "Ls = 2πrt", highlightKey: "lateralArea" },
+      { label: "Luas Permukaan", value: "Lp = 2πr(r + t)", highlightKey: "surfaceArea" },
     ],
     defaultExample: {
       lines: [
@@ -111,10 +111,10 @@ export const SHAPES = [
       { key: "t", label: "Tinggi (t)", min: 8, max: 24, step: 1, default: 16, unit: "cm" },
     ],
     formulas: [
-      { label: "Volume", value: "V = (1/3)πr²t" },
-      { label: "Garis Pelukis", value: "s = √(r² + t²)" },
-      { label: "Luas Selimut", value: "Ls = πrs" },
-      { label: "Luas Permukaan", value: "Lp = πr(r + s)" },
+      { label: "Volume", value: "V = (1/3)πr²t", highlightKey: "volume" },
+      { label: "Garis Pelukis", value: "s = √(r² + t²)", highlightKey: "slantHeight" },
+      { label: "Luas Selimut", value: "Ls = πrs", highlightKey: "lateralArea" },
+      { label: "Luas Permukaan", value: "Lp = πr(r + s)", highlightKey: "surfaceArea" },
     ],
     defaultExample: {
       lines: [
@@ -142,9 +142,9 @@ export const SHAPES = [
       { key: "t", label: "Tinggi (t)", min: 6, max: 24, step: 1, default: 14, unit: "cm" },
     ],
     formulas: [
-      { label: "Volume", value: "V = (1/3) × s² × t" },
-      { label: "Tinggi Sisi Tegak", value: "tₛ = √((s/2)² + t²)" },
-      { label: "Luas Permukaan", value: "Lp = s² + 2 × s × tₛ" },
+      { label: "Volume", value: "V = (1/3) × s² × t", highlightKey: "volume" },
+      { label: "Tinggi Sisi Tegak", value: "tₛ = √((s/2)² + t²)", highlightKey: "slantTriangleHeight" },
+      { label: "Luas Permukaan", value: "Lp = s² + 2 × s × tₛ", highlightKey: "surfaceArea" },
     ],
     defaultExample: {
       lines: [

@@ -13,6 +13,7 @@ export const THEME_SCENE = {
     gridMinor: 0xe5e5e0,
     edge: 0x1e293b,
     faintEdge: 0x94a3b8,
+    accent: 0x1b4d89,
   },
   dark: {
     bg: 0x111419,
@@ -20,6 +21,7 @@ export const THEME_SCENE = {
     gridMinor: 0x1d222a,
     edge: 0xe2e8f0,
     faintEdge: 0x475569,
+    accent: 0x7ab3ef,
   },
 };
 
@@ -84,8 +86,76 @@ export function createAppearanceController({
     : "acrylic";
 
   let gridHelper = null;
+  let highlightedRoles = null; // null | Set<string>
+  let highlightKind = null; // null | "roles" | "volume"
   const faceMaterials = new Set();
   const edgeMaterials = new Set();
+
+  /* Dimension Guide (sibling in scene so Box3 grounding stays unaffected) */
+  const guideGroup = new THREE.Group();
+  guideGroup.visible = false;
+  guideGroup.renderOrder = 10;
+
+  const guideMat = new THREE.MeshBasicMaterial({
+    color: THEME_SCENE[theme].accent,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.96,
+  });
+
+  const shaftGeom = new THREE.CylinderGeometry(0.022, 0.022, 1, 10);
+  const capGeom = new THREE.SphereGeometry(0.048, 12, 12);
+
+  const shaftMesh = new THREE.Mesh(shaftGeom, guideMat);
+  const startCap = new THREE.Mesh(capGeom, guideMat);
+  const endCap = new THREE.Mesh(capGeom, guideMat);
+  shaftMesh.renderOrder = 10;
+  startCap.renderOrder = 11;
+  endCap.renderOrder = 11;
+
+  guideGroup.add(shaftMesh, startCap, endCap);
+  scene.add(guideGroup);
+
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const tmpDir = new THREE.Vector3();
+  const tmpMid = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+
+  function showDimensionGuide(startVec, endVec, offsetPos = null) {
+    if (!startVec || !endVec) {
+      guideGroup.visible = false;
+      return;
+    }
+
+    tmpDir.subVectors(endVec, startVec);
+    const len = tmpDir.length();
+    if (len < 1e-4) {
+      guideGroup.visible = false;
+      return;
+    }
+
+    tmpMid.addVectors(startVec, endVec).multiplyScalar(0.5);
+    tmpDir.normalize();
+    tmpQuat.setFromUnitVectors(yAxis, tmpDir);
+
+    shaftMesh.position.copy(tmpMid);
+    shaftMesh.quaternion.copy(tmpQuat);
+    shaftMesh.scale.set(1, len, 1);
+
+    startCap.position.copy(startVec);
+    endCap.position.copy(endVec);
+
+    if (offsetPos) {
+      guideGroup.position.copy(offsetPos);
+    } else {
+      guideGroup.position.set(0, 0, 0);
+    }
+    guideGroup.visible = true;
+  }
+
+  function hideDimensionGuide() {
+    guideGroup.visible = false;
+  }
 
   function buildGrid() {
     if (gridHelper) {
@@ -112,9 +182,55 @@ export function createAppearanceController({
 
   function applyFaceMaterialStyle(mat) {
     const scale = mat.userData.opacityScale ?? 1;
+    const role = mat.userData.role ?? "lateral";
+    const roleHex = ROLE_COLORS[role] ?? ROLE_COLORS.lateral;
 
+    const hasHighlight = highlightedRoles !== null;
+    const isTarget = hasHighlight && highlightedRoles.has(role);
+
+    if (!hasHighlight) {
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 0;
+
+      if (mode === "wireframe") {
+        mat.visible = false;
+        mat.needsUpdate = true;
+        return;
+      }
+
+      mat.visible = scale > 0.002;
+      if (mode === "acrylic") {
+        mat.transparent = true;
+        mat.opacity = ACRYLIC_OPACITY * scale;
+        mat.depthWrite = false;
+        mat.roughness = 0.25;
+        mat.metalness = 0.05;
+      } else {
+        const isFading = scale < 0.998;
+        mat.transparent = isFading;
+        mat.opacity = scale;
+        mat.depthWrite = !isFading;
+        mat.roughness = 0.65;
+        mat.metalness = 0.02;
+      }
+      mat.needsUpdate = true;
+      return;
+    }
+
+    /* Highlighted state (Swiss tactile: clear contrast, no neon bloom) */
     if (mode === "wireframe") {
-      mat.visible = false;
+      if (isTarget) {
+        mat.visible = scale > 0.002;
+        mat.transparent = true;
+        mat.opacity = (highlightKind === "volume" ? 0.24 : 0.3) * scale;
+        mat.depthWrite = false;
+        mat.emissive.setHex(roleHex);
+        mat.emissiveIntensity = 0.12;
+      } else {
+        mat.visible = false;
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+      }
       mat.needsUpdate = true;
       return;
     }
@@ -122,17 +238,37 @@ export function createAppearanceController({
     mat.visible = scale > 0.002;
     if (mode === "acrylic") {
       mat.transparent = true;
-      mat.opacity = ACRYLIC_OPACITY * scale;
       mat.depthWrite = false;
       mat.roughness = 0.25;
       mat.metalness = 0.05;
+      if (isTarget) {
+        mat.opacity = (highlightKind === "volume" ? 0.56 : 0.68) * scale;
+        mat.emissive.setHex(roleHex);
+        mat.emissiveIntensity = highlightKind === "volume" ? 0.12 : 0.16;
+      } else {
+        mat.opacity = 0.12 * scale;
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+      }
     } else {
-      const isFading = scale < 0.998;
-      mat.transparent = isFading;
-      mat.opacity = scale;
-      mat.depthWrite = !isFading;
-      mat.roughness = 0.65;
-      mat.metalness = 0.02;
+      // solid
+      if (isTarget) {
+        const isFading = scale < 0.998;
+        mat.transparent = isFading;
+        mat.opacity = scale;
+        mat.depthWrite = !isFading;
+        mat.roughness = 0.5;
+        mat.metalness = 0.02;
+        mat.emissive.setHex(roleHex);
+        mat.emissiveIntensity = highlightKind === "volume" ? 0.12 : 0.18;
+      } else {
+        mat.transparent = true;
+        mat.opacity = 0.22 * scale;
+        mat.depthWrite = false;
+        mat.roughness = 0.65;
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+      }
     }
     mat.needsUpdate = true;
   }
@@ -202,10 +338,29 @@ export function createAppearanceController({
     edgeMaterials.delete(mat);
   }
 
+  function setHighlightedRoles(roles, kind = "roles") {
+    if (!roles || roles.length === 0) {
+      highlightedRoles = null;
+      highlightKind = null;
+    } else {
+      highlightedRoles = new Set(roles);
+      highlightKind = kind;
+    }
+    faceMaterials.forEach(applyFaceMaterialStyle);
+  }
+
+  function clearHighlight() {
+    highlightedRoles = null;
+    highlightKind = null;
+    hideDimensionGuide();
+    faceMaterials.forEach(applyFaceMaterialStyle);
+  }
+
   function setTheme(nextTheme) {
     const normalized = nextTheme === "dark" ? "dark" : "light";
     theme = normalized;
     scene.background = new THREE.Color(THEME_SCENE[theme].bg);
+    guideMat.color.setHex(THEME_SCENE[theme].accent);
     buildGrid();
     edgeMaterials.forEach(applyEdgeMaterialStyle);
   }
@@ -228,6 +383,12 @@ export function createAppearanceController({
       scene.remove(gridHelper);
       gridHelper = null;
     }
+
+    scene.remove(guideGroup);
+    shaftGeom.dispose();
+    capGeom.dispose();
+    guideMat.dispose();
+
     faceMaterials.forEach((m) => m.dispose?.());
     edgeMaterials.forEach((m) => m.dispose?.());
     faceMaterials.clear();
@@ -243,10 +404,56 @@ export function createAppearanceController({
     createEdgeMaterial,
     setMaterialOpacityScale,
     untrackMaterial,
+    setHighlightedRoles,
+    showDimensionGuide,
+    hideDimensionGuide,
+    clearHighlight,
     setTheme,
     setMaterialMode,
     dispose,
   };
+}
+
+export function createInfoPin(mountEl, text, side = "right") {
+  const pin = document.createElement("div");
+  pin.className = `info-pin info-pin--${side}`;
+  pin.style.display = "none";
+
+  const dot = document.createElement("span");
+  dot.className = "info-dot";
+
+  const stem = document.createElement("span");
+  stem.className = "info-stem";
+
+  const tag = document.createElement("span");
+  tag.className = "info-tag";
+  tag.textContent = text;
+
+  pin.append(dot, stem, tag);
+  mountEl.appendChild(pin);
+
+  return {
+    element: pin,
+    setText(nextText) {
+      tag.textContent = nextText;
+    },
+    remove() {
+      pin.remove();
+    },
+  };
+}
+
+export function positionInfoPin(pin, worldPos, camera, rect) {
+  const v = worldPos.clone().project(camera);
+  if (v.z > 1) {
+    pin.element.style.display = "none";
+    return;
+  }
+  const x = (v.x * 0.5 + 0.5) * rect.width;
+  const y = (v.y * -0.5 + 0.5) * rect.height;
+  pin.element.style.left = `${x}px`;
+  pin.element.style.top = `${y}px`;
+  pin.element.style.display = "block";
 }
 
 export function observeContainerResize(mountEl, onResize) {

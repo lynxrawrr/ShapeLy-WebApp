@@ -158,34 +158,102 @@ textarea:focus-visible,
   }
 }
 
-/* 3D Annotation Label (Theme-aware) */
-.info-label {
+/* 3D Annotation Pin & Callout (dot locked to exact projected 3D coordinate) */
+.info-pin {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.info-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--bg-panel);
+  transform: translate(-50%, -50%);
+  box-shadow: var(--shadow-sm);
+}
+
+.info-stem {
+  position: absolute;
+  background: var(--accent);
+}
+
+.info-tag {
   position: absolute;
   background: var(--fg-primary);
   color: var(--bg-app);
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
-  pointer-events: none;
-  z-index: 1000;
+  line-height: 1.2;
+  white-space: nowrap;
   border: 1px solid var(--border-medium);
   box-shadow: var(--shadow-md);
-  white-space: nowrap;
 }
 
-.info-label::before {
-  content: "";
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  background: var(--accent);
-  border: 2px solid var(--bg-panel);
-  border-radius: 50%;
-  left: -14px;
-  top: 50%;
+.info-pin--right .info-stem {
+  left: 4px;
+  top: 0;
+  width: 14px;
+  height: 1.5px;
   transform: translateY(-50%);
+}
+
+.info-pin--right .info-tag {
+  left: 18px;
+  top: 0;
+  transform: translateY(-50%);
+}
+
+.info-pin--left .info-stem {
+  right: 4px;
+  top: 0;
+  width: 14px;
+  height: 1.5px;
+  transform: translateY(-50%);
+}
+
+.info-pin--left .info-tag {
+  right: 18px;
+  top: 0;
+  transform: translateY(-50%);
+}
+
+.info-pin--top .info-stem {
+  left: 0;
+  bottom: 4px;
+  width: 1.5px;
+  height: 14px;
+  transform: translateX(-50%);
+}
+
+.info-pin--top .info-tag {
+  left: 0;
+  bottom: 18px;
+  transform: translateX(-50%);
+}
+
+.info-pin--bottom .info-stem {
+  left: 0;
+  top: 4px;
+  width: 1.5px;
+  height: 14px;
+  transform: translateX(-50%);
+}
+
+.info-pin--bottom .info-tag {
+  left: 0;
+  top: 18px;
+  transform: translateX(-50%);
 }
 
 /* Scroll lock for desktop viewer */

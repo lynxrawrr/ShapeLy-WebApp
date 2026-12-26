@@ -3,9 +3,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
   addStudioLights,
   createAppearanceController,
+  createInfoPin,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
+  positionInfoPin,
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -1.6;
@@ -72,44 +74,88 @@ export function initPyramid({
   let targetProgress = 0;
   let lastReportedPercent = 0;
   const animationSpeed = 0.015;
+  let activeHighlight = null;
 
-  /* Info labels (DOM) */
-  let showInfo = false;
-  const infoLabels = [];
+  function updateHighlightVisuals() {
+    if (!activeHighlight) {
+      appearance.clearHighlight();
+      return;
+    }
 
-  function createInfoLabel(text) {
-    const label = document.createElement("div");
-    label.className = "info-label";
-    label.textContent = text;
-    label.style.display = "none";
-    mountEl.appendChild(label);
-    return label;
+    if (activeHighlight === "volume") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "lateral"], "volume");
+      return;
+    }
+
+    if (activeHighlight === "surfaceArea") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "lateral"], "roles");
+      return;
+    }
+
+    if (
+      activeHighlight === "s" ||
+      activeHighlight === "t" ||
+      activeHighlight === "ts" ||
+      activeHighlight === "slantTriangleHeight"
+    ) {
+      appearance.setHighlightedRoles(null);
+      if (progress <= 0.05) {
+        if (activeHighlight === "s") {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(-halfSide, 0, halfSide),
+            new THREE.Vector3(halfSide, 0, halfSide),
+            pyramidGroup.position
+          );
+        } else if (activeHighlight === "t") {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0, height, 0),
+            pyramidGroup.position
+          );
+        } else {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(0, height, 0),
+            new THREE.Vector3(0, 0, halfSide),
+            pyramidGroup.position
+          );
+        }
+      } else {
+        appearance.hideDimensionGuide();
+      }
+      return;
+    }
+
+    appearance.clearHighlight();
   }
 
-  const labelVertex = createInfoLabel(`Titik Puncak (t = ${tCm}\u00A0cm)`);
-  const labelEdge = createInfoLabel(`Rusuk Alas (s = ${sCm}\u00A0cm)`);
-  const labelFace = createInfoLabel(
-    `Sisi Tegak (tₛ = ${Math.hypot(sCm / 2, tCm).toFixed(1)}\u00A0cm)`
+  /* Info pins (exact 3D feature anchors) */
+  let showInfo = false;
+  const pinVertex = createInfoPin(
+    mountEl,
+    `Titik Puncak (t = ${tCm}\u00A0cm)`,
+    "top"
+  );
+  const pinEdge = createInfoPin(
+    mountEl,
+    `Rusuk Alas (s = ${sCm}\u00A0cm)`,
+    "left"
+  );
+  const pinFace = createInfoPin(
+    mountEl,
+    `Sisi Tegak (tₛ = ${Math.hypot(sCm / 2, tCm).toFixed(1)}\u00A0cm)`,
+    "right"
   );
 
-  infoLabels.push(
+  const infoPins = [
+    { pin: pinVertex, getPos: () => new THREE.Vector3(0, height, 0) },
+    { pin: pinEdge, getPos: () => new THREE.Vector3(0, 0, halfSide) },
     {
-      element: labelVertex,
-      getPos: () => new THREE.Vector3(0, height, 0),
-      offset: { x: 14, y: -14 },
+      pin: pinFace,
+      getPos: () => new THREE.Vector3(halfSide * 0.5, height * 0.5, 0),
     },
-    {
-      element: labelEdge,
-      getPos: () => new THREE.Vector3(0, 0, halfSide),
-      offset: { x: 14, y: 16 },
-    },
-    {
-      element: labelFace,
-      getPos: () =>
-        new THREE.Vector3(halfSide * 0.55, height * 0.45, -halfSide * 0.2),
-      offset: { x: 16, y: -4 },
-    }
-  );
+  ];
 
   function setInfoVisible(next) {
     if (showInfo !== next) {
@@ -121,22 +167,15 @@ export function initPyramid({
 
   function updateInfoLabels() {
     if (!showInfo || progress > 0.001) {
-      infoLabels.forEach((l) => (l.element.style.display = "none"));
+      infoPins.forEach(({ pin }) => (pin.element.style.display = "none"));
       return;
     }
 
     const rect = mountEl.getBoundingClientRect();
 
-    infoLabels.forEach((label) => {
-      const world = label.getPos().clone().applyMatrix4(pyramidGroup.matrixWorld);
-      const v = world.project(camera);
-
-      const x = (v.x * 0.5 + 0.5) * rect.width;
-      const y = (v.y * -0.5 + 0.5) * rect.height;
-
-      label.element.style.left = `${x + label.offset.x}px`;
-      label.element.style.top = `${y + label.offset.y}px`;
-      label.element.style.display = "block";
+    infoPins.forEach(({ pin, getPos }) => {
+      const world = getPos().applyMatrix4(pyramidGroup.matrixWorld);
+      positionInfoPin(pin, world, camera, rect);
     });
   }
 
@@ -209,6 +248,7 @@ export function initPyramid({
 
     pyramidGroup.updateMatrixWorld(true);
     groundObjectToGrid(pyramidGroup, GRID_Y, 0.04);
+    updateHighlightVisuals();
   }
 
   function emitExample() {
@@ -288,9 +328,9 @@ export function initPyramid({
     );
 
     const ts = Math.hypot(sCm / 2, tCm);
-    labelVertex.textContent = `Titik Puncak (t = ${tCm}\u00A0cm)`;
-    labelEdge.textContent = `Rusuk Alas (s = ${sCm}\u00A0cm)`;
-    labelFace.textContent = `Sisi Tegak (tₛ = ${ts.toFixed(1)}\u00A0cm)`;
+    pinVertex.setText(`Titik Puncak (t = ${tCm}\u00A0cm)`);
+    pinEdge.setText(`Rusuk Alas (s = ${sCm}\u00A0cm)`);
+    pinFace.setText(`Sisi Tegak (tₛ = ${ts.toFixed(1)}\u00A0cm)`);
 
     applyProgress(progress);
     emitExample();
@@ -410,7 +450,7 @@ export function initPyramid({
     cancelAnimationFrame(raf);
     stopResize();
 
-    infoLabels.forEach((l) => l.element.remove());
+    infoPins.forEach(({ pin }) => pin.remove());
 
     scene.remove(pyramidGroup);
     disposeGroup(pyramidGroup);
@@ -424,11 +464,17 @@ export function initPyramid({
     }
   }
 
+  function setHighlight(target) {
+    activeHighlight = target || null;
+    updateHighlightVisuals();
+  }
+
   return {
     unfold,
     fold,
     setProgress,
     setDimensions,
+    setHighlight,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,

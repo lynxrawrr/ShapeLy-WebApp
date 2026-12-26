@@ -3,9 +3,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
   addStudioLights,
   createAppearanceController,
+  createInfoPin,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
+  positionInfoPin,
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -1.6;
@@ -93,43 +95,86 @@ export function initCone({
   const animationSpeed = 2.4;
   let raf = 0;
   let lastTime = 0;
+  let activeHighlight = null;
 
-  /* Info labels */
-  let showInfo = false;
-  const infoLabels = [];
+  function updateHighlightVisuals() {
+    if (!activeHighlight) {
+      appearance.clearHighlight();
+      return;
+    }
 
-  function createInfoLabel(text) {
-    const el = document.createElement("div");
-    el.className = "info-label";
-    el.textContent = text;
-    el.style.display = "none";
-    mountEl.appendChild(el);
-    return el;
+    if (activeHighlight === "volume") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "lateral"], "volume");
+      return;
+    }
+
+    if (activeHighlight === "surfaceArea") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "lateral"], "roles");
+      return;
+    }
+
+    if (activeHighlight === "lateralArea" || activeHighlight === "lateral") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["lateral"], "roles");
+      return;
+    }
+
+    if (
+      activeHighlight === "r" ||
+      activeHighlight === "t" ||
+      activeHighlight === "s" ||
+      activeHighlight === "slantHeight"
+    ) {
+      appearance.setHighlightedRoles(null);
+      if (progress <= 0.05) {
+        if (activeHighlight === "r") {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(radius, 0, 0),
+            coneGroup.position
+          );
+        } else if (activeHighlight === "t") {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0, height, 0),
+            coneGroup.position
+          );
+        } else {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(0, height, 0),
+            new THREE.Vector3(radius, 0, 0),
+            coneGroup.position
+          );
+        }
+      } else {
+        appearance.hideDimensionGuide();
+      }
+      return;
+    }
+
+    appearance.clearHighlight();
   }
 
-  const apexLabel = createInfoLabel("Titik Puncak");
-  const slantLabel = createInfoLabel(
-    `Garis Pelukis (s = ${Math.hypot(rCm, tCm).toFixed(1)}\u00A0cm)`
+  /* Info pins (exact 3D feature anchors) */
+  let showInfo = false;
+  const apexPin = createInfoPin(mountEl, "Titik Puncak", "top");
+  const slantPin = createInfoPin(
+    mountEl,
+    `Garis Pelukis (s = ${Math.hypot(rCm, tCm).toFixed(1)}\u00A0cm)`,
+    "right"
   );
-  const baseLabel = createInfoLabel(`Alas (r = ${rCm}\u00A0cm)`);
+  const basePin = createInfoPin(mountEl, `Alas (r = ${rCm}\u00A0cm)`, "left");
 
-  infoLabels.push(
+  const infoPins = [
+    { pin: apexPin, getPos: () => new THREE.Vector3(0, height, 0) },
+    { pin: slantPin, getPos: () => new THREE.Vector3(radius * 0.5, height * 0.5, 0) },
     {
-      element: apexLabel,
-      offset: { x: 14, y: -14 },
-      getWorldPos: () => new THREE.Vector3(0, height, 0),
+      pin: basePin,
+      getPos: () => new THREE.Vector3(-radius * 0.5, 0, radius * 0.866),
     },
-    {
-      element: slantLabel,
-      offset: { x: 16, y: -4 },
-      getWorldPos: () => new THREE.Vector3(radius * 0.55, height * 0.45, 0),
-    },
-    {
-      element: baseLabel,
-      offset: { x: 14, y: 14 },
-      getWorldPos: () => new THREE.Vector3(radius * 0.35, 0, radius * 0.65),
-    }
-  );
+  ];
 
   function setInfoVisible(next) {
     if (showInfo !== next) {
@@ -141,22 +186,15 @@ export function initCone({
 
   function updateInfoLabels() {
     if (!showInfo || progress > 0.001) {
-      infoLabels.forEach((l) => (l.element.style.display = "none"));
+      infoPins.forEach(({ pin }) => (pin.element.style.display = "none"));
       return;
     }
 
     const rect = mountEl.getBoundingClientRect();
 
-    infoLabels.forEach((label) => {
-      const world = label.getWorldPos().clone().applyMatrix4(coneGroup.matrixWorld);
-      const v = world.project(camera);
-
-      const x = (v.x * 0.5 + 0.5) * rect.width;
-      const y = (v.y * -0.5 + 0.5) * rect.height;
-
-      label.element.style.left = `${x + label.offset.x}px`;
-      label.element.style.top = `${y + label.offset.y}px`;
-      label.element.style.display = "block";
+    infoPins.forEach(({ pin, getPos }) => {
+      const world = getPos().applyMatrix4(coneGroup.matrixWorld);
+      positionInfoPin(pin, world, camera, rect);
     });
   }
 
@@ -302,8 +340,10 @@ export function initCone({
     lateralInternalWire = new THREE.LineSegments(ribGeom, internalWireMat);
     coneGroup.add(lateralInternalWire);
 
-    slantLabel.textContent = `Garis Pelukis (s = ${Math.hypot(rCm, tCm).toFixed(1)}\u00A0cm)`;
-    baseLabel.textContent = `Alas (r = ${rCm}\u00A0cm)`;
+    slantPin.setText(
+      `Garis Pelukis (s = ${Math.hypot(rCm, tCm).toFixed(1)}\u00A0cm)`
+    );
+    basePin.setText(`Alas (r = ${rCm}\u00A0cm)`);
 
     emitExample();
   }
@@ -395,6 +435,7 @@ export function initCone({
     coneGroup.position.z = -t * (slantHeight * 0.5);
     coneGroup.updateMatrixWorld(true);
     groundObjectToGrid(coneGroup, GRID_Y, 0.05);
+    updateHighlightVisuals();
   }
 
   function rebuildAll() {
@@ -520,7 +561,7 @@ export function initCone({
     cancelAnimationFrame(raf);
     stopResize();
 
-    infoLabels.forEach((l) => l.element.remove());
+    infoPins.forEach(({ pin }) => pin.remove());
     clearConeGroup();
 
     controls.removeEventListener("start", stopAutoRotate);
@@ -532,11 +573,17 @@ export function initCone({
     }
   }
 
+  function setHighlight(target) {
+    activeHighlight = target || null;
+    updateHighlightVisuals();
+  }
+
   return {
     unfold,
     fold,
     setProgress,
     setDimensions,
+    setHighlight,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,

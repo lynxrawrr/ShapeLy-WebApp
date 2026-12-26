@@ -3,9 +3,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
   addStudioLights,
   createAppearanceController,
+  createInfoPin,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
+  positionInfoPin,
 } from "../shared/shapeAppearance.js";
 
 const GRID_Y = -2.5;
@@ -85,28 +87,67 @@ export function initCylinder({
     showInfo: false,
     lastReportedPercent: 0,
   };
+  let activeHighlight = null;
 
-  /* Labels (DOM) */
-  const labels = [];
+  function updateHighlightVisuals() {
+    if (!activeHighlight || !cylinderGroup) {
+      appearance.clearHighlight();
+      return;
+    }
 
-  function createInfoLabel(text) {
-    const label = document.createElement("div");
-    label.className = "info-label";
-    label.textContent = text;
-    label.style.display = "none";
-    mountEl.appendChild(label);
-    return label;
+    if (activeHighlight === "volume") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "top", "lateral"], "volume");
+      return;
+    }
+
+    if (activeHighlight === "surfaceArea") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["base", "top", "lateral"], "roles");
+      return;
+    }
+
+    if (activeHighlight === "lateralArea" || activeHighlight === "lateral") {
+      appearance.hideDimensionGuide();
+      appearance.setHighlightedRoles(["lateral"], "roles");
+      return;
+    }
+
+    if (activeHighlight === "r" || activeHighlight === "t") {
+      appearance.setHighlightedRoles(null);
+      if (state.progress <= 0.05) {
+        if (activeHighlight === "r") {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(0, -height / 2, 0),
+            new THREE.Vector3(radius, -height / 2, 0),
+            cylinderGroup.position
+          );
+        } else {
+          appearance.showDimensionGuide(
+            new THREE.Vector3(radius, -height / 2, 0),
+            new THREE.Vector3(radius, height / 2, 0),
+            cylinderGroup.position
+          );
+        }
+      } else {
+        appearance.hideDimensionGuide();
+      }
+      return;
+    }
+
+    appearance.clearHighlight();
   }
 
-  const lblR = createInfoLabel(`Jari-jari (r = ${rCm}\u00A0cm)`);
-  const lblH = createInfoLabel(`Tinggi (t = ${tCm}\u00A0cm)`);
-  const lblTop = createInfoLabel("Tutup");
+  /* Info pins (exact 3D feature anchors) */
+  const pinR = createInfoPin(mountEl, `Jari-jari (r = ${rCm}\u00A0cm)`, "left");
+  const pinH = createInfoPin(mountEl, `Tinggi (t = ${tCm}\u00A0cm)`, "right");
+  const pinTop = createInfoPin(mountEl, "Tutup", "top");
 
-  labels.push(
-    { el: lblR, id: "r", offset: { x: 16, y: -10 } },
-    { el: lblH, id: "h", offset: { x: 16, y: 0 } },
-    { el: lblTop, id: "top", offset: { x: -86, y: -22 } }
-  );
+  const infoPins = [
+    { pin: pinR, getPos: () => new THREE.Vector3(-radius * 0.5, height / 2, 0) },
+    { pin: pinH, getPos: () => new THREE.Vector3(radius, 0, 0) },
+    { pin: pinTop, getPos: () => new THREE.Vector3(0, height / 2, 0) },
+  ];
 
   function setInfoVisible(next) {
     if (state.showInfo !== next) {
@@ -229,8 +270,8 @@ export function initCylinder({
     botLine.position.y = -radius;
     cylinderGroup.add(bottomCap);
 
-    lblR.textContent = `Jari-jari (r = ${rCm}\u00A0cm)`;
-    lblH.textContent = `Tinggi (t = ${tCm}\u00A0cm)`;
+    pinR.setText(`Jari-jari (r = ${rCm}\u00A0cm)`);
+    pinH.setText(`Tinggi (t = ${tCm}\u00A0cm)`);
 
     updateMeshPositions(easeInOutCubic(state.progress));
     updateFormulas();
@@ -268,40 +309,21 @@ export function initCylinder({
 
     cylinderGroup.updateMatrixWorld(true);
     groundObjectToGrid(cylinderGroup, GRID_Y, 0.02);
+    updateHighlightVisuals();
   }
 
   /* Labels */
   function updateLabelsPositions() {
     if (!state.showInfo || state.progress > 0.001 || !cylinderGroup) {
-      labels.forEach((l) => (l.el.style.display = "none"));
+      infoPins.forEach(({ pin }) => (pin.element.style.display = "none"));
       return;
     }
 
-    const posH = new THREE.Vector3(radius, -height * 0.15, 0);
-    const posR = new THREE.Vector3(radius * 0.55, height / 2, radius * 0.45);
-    const posTop = new THREE.Vector3(-radius * 0.45, height / 2, -radius * 0.35);
-
-    const positions = { r: posR, h: posH, top: posTop };
     const rect = mountEl.getBoundingClientRect();
 
-    labels.forEach((l) => {
-      const localPos = positions[l.id];
-      if (!localPos) return;
-
-      const worldPos = localPos.clone().applyMatrix4(cylinderGroup.matrixWorld);
-      const v = worldPos.project(camera);
-
-      if (v.z > 1) {
-        l.el.style.display = "none";
-        return;
-      }
-
-      const x = (v.x * 0.5 + 0.5) * rect.width;
-      const y = (v.y * -0.5 + 0.5) * rect.height;
-
-      l.el.style.left = `${x + l.offset.x}px`;
-      l.el.style.top = `${y + l.offset.y}px`;
-      l.el.style.display = "block";
+    infoPins.forEach(({ pin, getPos }) => {
+      const worldPos = getPos().applyMatrix4(cylinderGroup.matrixWorld);
+      positionInfoPin(pin, worldPos, camera, rect);
     });
   }
 
@@ -416,7 +438,7 @@ export function initCylinder({
     cancelAnimationFrame(raf);
     stopResize();
 
-    labels.forEach((l) => l.el.remove());
+    infoPins.forEach(({ pin }) => pin.remove());
     clearCylinderGroup();
 
     controls.removeEventListener("start", stopAutoRotate);
@@ -428,11 +450,17 @@ export function initCylinder({
     }
   }
 
+  function setHighlight(target) {
+    activeHighlight = target || null;
+    updateHighlightVisuals();
+  }
+
   return {
     unfold,
     fold,
     setProgress,
     setDimensions,
+    setHighlight,
     setMaterialMode: appearance.setMaterialMode,
     setTheme: appearance.setTheme,
     toggleInfo,

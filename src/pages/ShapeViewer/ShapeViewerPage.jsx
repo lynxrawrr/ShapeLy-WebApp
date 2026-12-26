@@ -55,9 +55,16 @@ export default function ShapeViewerPage({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
 
+  const [hoverHighlight, setHoverHighlight] = useState(null);
+  const [lockedHighlight, setLockedHighlight] = useState(null);
+  const [activeDimDrag, setActiveDimDrag] = useState(null);
+
+  const activeHighlight = activeDimDrag ?? hoverHighlight ?? lockedHighlight;
+
   const initialThemeRef = useRef(theme);
   const initialModeRef = useRef(materialMode);
   const initialDimsRef = useRef(dims);
+  const activeHighlightRef = useRef(activeHighlight);
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -73,6 +80,9 @@ export default function ShapeViewerPage({
     });
 
     apiRef.current = api;
+    if (activeHighlightRef.current) {
+      api?.setHighlight?.(activeHighlightRef.current);
+    }
 
     return () => {
       api?.destroy?.();
@@ -91,6 +101,24 @@ export default function ShapeViewerPage({
     initialModeRef.current = materialMode;
     apiRef.current?.setMaterialMode?.(materialMode);
   }, [materialMode]);
+
+  useEffect(() => {
+    activeHighlightRef.current = activeHighlight;
+    apiRef.current?.setHighlight?.(activeHighlight);
+  }, [activeHighlight]);
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === "Escape") {
+        setLockedHighlight(null);
+        setHoverHighlight(null);
+        setActiveDimDrag(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   useEffect(() => {
     function handleFullscreenChange() {
@@ -136,6 +164,16 @@ export default function ShapeViewerPage({
     if (!hasInteracted) {
       setHasInteracted(true);
     }
+    if (lockedHighlight) {
+      setLockedHighlight(null);
+    }
+  }
+
+  function handleFormulaClick(highlightKey) {
+    if (!highlightKey) return;
+    setLockedHighlight((prevKey) =>
+      prevKey === highlightKey ? null : highlightKey
+    );
   }
 
   async function handleToggleFullscreen() {
@@ -223,8 +261,18 @@ export default function ShapeViewerPage({
                   <div className={s.dimList}>
                     {dimensions.map((d) => {
                       const val = dims[d.key] ?? d.default;
+                      const isDimHighlighted = activeHighlight === d.key;
                       return (
-                        <div key={d.key} className={s.dimItem}>
+                        <div
+                          key={d.key}
+                          className={`${s.dimItem} ${isDimHighlighted ? s.dimItemActive : ""}`}
+                          onMouseEnter={() => setHoverHighlight(d.key)}
+                          onMouseLeave={() =>
+                            setHoverHighlight((curr) =>
+                              curr === d.key ? null : curr
+                            )
+                          }
+                        >
                           <div className={s.dimHead}>
                             <label
                               htmlFor={`dim-${d.key}`}
@@ -248,6 +296,17 @@ export default function ShapeViewerPage({
                             onChange={(e) =>
                               handleDimChange(d.key, e.target.value)
                             }
+                            onFocus={() => setHoverHighlight(d.key)}
+                            onBlur={() =>
+                              setHoverHighlight((curr) =>
+                                curr === d.key ? null : curr
+                              )
+                            }
+                            onPointerDown={() => setActiveDimDrag(d.key)}
+                            onPointerUp={() => setActiveDimDrag(null)}
+                            onPointerCancel={() => setActiveDimDrag(null)}
+                            onTouchStart={() => setActiveDimDrag(d.key)}
+                            onTouchEnd={() => setActiveDimDrag(null)}
                             className={s.rangeInput}
                             aria-valuetext={`${val} sentimeter`}
                           />
@@ -349,7 +408,11 @@ export default function ShapeViewerPage({
                     <span>Reset Kamera</span>
                   </button>
 
-                  <div className={s.zoomActions} role="group" aria-label="Kontrol zoom kamera">
+                  <div
+                    className={s.zoomActions}
+                    role="group"
+                    aria-label="Kontrol zoom kamera"
+                  >
                     <button
                       type="button"
                       className={s.btnIcon}
@@ -441,14 +504,40 @@ export default function ShapeViewerPage({
         {/* Right Info & Formulas */}
         <aside className={s.sidebarRight} aria-label="Rumus dan contoh hitungan">
           <div className={s.infoBlock}>
-            <h2 className={s.panelTitle}>{formulaTitle}</h2>
+            <div className={s.formulaHeader}>
+              <h2 className={s.panelTitle}>{formulaTitle}</h2>
+              <p className={s.formulaHelper}>
+                Arahkan atau klik rumus untuk menyorot bagian 3D.
+              </p>
+            </div>
+
             <div className={s.formulaList}>
-              {formulas.map((f, idx) => (
-                <div key={idx} className={s.formulaItem}>
-                  <span className={s.formulaLabel}>{f.label}</span>
-                  <span className={s.formulaValue}>{f.value}</span>
-                </div>
-              ))}
+              {formulas.map((f, idx) => {
+                const hKey = f.highlightKey ?? null;
+                const isLocked = Boolean(hKey && lockedHighlight === hKey);
+                const isHighlighted = Boolean(hKey && activeHighlight === hKey);
+
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    className={`${s.formulaItem} ${isHighlighted ? s.formulaItemActive : ""}`}
+                    aria-pressed={isLocked}
+                    onMouseEnter={() => hKey && setHoverHighlight(hKey)}
+                    onMouseLeave={() =>
+                      setHoverHighlight((curr) => (curr === hKey ? null : curr))
+                    }
+                    onFocus={() => hKey && setHoverHighlight(hKey)}
+                    onBlur={() =>
+                      setHoverHighlight((curr) => (curr === hKey ? null : curr))
+                    }
+                    onClick={() => handleFormulaClick(hKey)}
+                  >
+                    <span className={s.formulaLabel}>{f.label}</span>
+                    <span className={s.formulaValue}>{f.value}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

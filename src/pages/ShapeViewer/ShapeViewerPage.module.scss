@@ -178,6 +178,7 @@
   font-size: 12.5px;
   font-weight: 500;
   color: var(--fg-primary);
+  transition: color 0.15s ease;
 }
 
 .dimValue {
@@ -187,6 +188,14 @@
   font-weight: 600;
   color: var(--fg-primary);
   white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.dimItemActive {
+  .dimLabel,
+  .dimValue {
+    color: var(--accent);
+  }
 }
 
 /* Segmented material switcher */
@@ -556,6 +565,19 @@
   gap: 8px;
 }
 
+.formulaHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.formulaHelper {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--fg-secondary);
+}
+
 .formulaList {
   display: flex;
   flex-direction: column;
@@ -563,6 +585,8 @@
 }
 
 .formulaItem {
+  width: 100%;
+  text-align: left;
   background: var(--bg-secondary);
   border: 1px solid var(--border-light);
   padding: 9px 12px;
@@ -570,6 +594,26 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--border-medium);
+  }
+}
+
+.formulaItemActive {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+
+  .formulaLabel {
+    color: var(--accent);
+  }
+
+  &:hover {
+    border-color: var(--accent);
+  }
 }
 
 .formulaLabel {
