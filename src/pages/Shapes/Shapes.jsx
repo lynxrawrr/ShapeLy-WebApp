@@ -5,10 +5,15 @@ import s from "./Shapes.module.scss";
 import { SHAPES } from "../../app/shapes.config";
 import ShapeIllustration from "../../components/ShapeIllustration/ShapeIllustration";
 
+const FLAT_COUNT = SHAPES.filter((item) => item.category === "sisi-datar").length;
+const CURVED_COUNT = SHAPES.filter(
+  (item) => item.category === "sisi-lengkung"
+).length;
+
 const FILTERS = [
-  { id: "all", label: "Semua Bangun" },
-  { id: "sisi-datar", label: "Sisi Datar" },
-  { id: "sisi-lengkung", label: "Sisi Lengkung" },
+  { id: "all", label: "Semua", count: SHAPES.length },
+  { id: "sisi-datar", label: "Sisi Datar", count: FLAT_COUNT },
+  { id: "sisi-lengkung", label: "Sisi Lengkung", count: CURVED_COUNT },
 ];
 
 export default function Shapes() {
@@ -46,7 +51,8 @@ export default function Shapes() {
                   aria-pressed={isSelected}
                   className={`${s.filterBtn} ${isSelected ? s.filterBtnActive : ""}`}
                 >
-                  {filter.label}
+                  <span>{filter.label}</span>
+                  <span className={s.filterCount}>{filter.count}</span>
                 </button>
               );
             })}
@@ -98,60 +104,15 @@ export default function Shapes() {
 
                 <div className={s.cardFooter}>
                   <span className={s.btnText}>Buka Viewer 3D</span>
-                  <FiArrowRight size={15} className={s.arrowIcon} aria-hidden="true" />
+                  <FiArrowRight
+                    size={15}
+                    className={s.arrowIcon}
+                    aria-hidden="true"
+                  />
                 </div>
               </Link>
             );
           })}
-
-          {activeFilter === "all" && (
-            <div className={`${s.card} ${s.summaryCard}`}>
-              <div className={s.summaryBody}>
-                <h2 className={s.summaryTitle}>Ringkasan Kategori</h2>
-                <p className={s.summaryDesc}>
-                  Kedelapan bangun di atas terbagi menjadi dua kelompok utama
-                  berdasarkan bentuk sisi penyusunnya.
-                </p>
-
-                <dl className={s.summaryList}>
-                  <div>
-                    <dt>5 Bangun Sisi Datar</dt>
-                    <dd>
-                      Kubus, Balok, Prisma Segitiga, Limas Persegi, dan Limas
-                      Segitiga
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>3 Bangun Sisi Lengkung</dt>
-                    <dd>Tabung, Kerucut, dan Bola</dd>
-                  </div>
-                </dl>
-
-                <div className={s.legendNote}>
-                  <span className={s.legendItem}>
-                    <span className={`${s.swatch} ${s.swatchBase}`} aria-hidden="true" />
-                    Alas
-                  </span>
-                  <span className={s.legendItem}>
-                    <span className={`${s.swatch} ${s.swatchTop}`} aria-hidden="true" />
-                    Tutup
-                  </span>
-                  <span className={s.legendItem}>
-                    <span className={`${s.swatch} ${s.swatchLateral}`} aria-hidden="true" />
-                    Selimut / Sisi Tegak
-                  </span>
-                </div>
-              </div>
-
-              <Link
-                to="/shape/cube"
-                className="btn btnPrimary"
-                onClick={() => window.scrollTo(0, 0)}
-              >
-                Mulai dari Kubus
-              </Link>
-            </div>
-          )}
         </div>
       </div>
     </div>

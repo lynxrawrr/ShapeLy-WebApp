@@ -5,6 +5,7 @@ import {
   addStudioLights,
   createAppearanceController,
   createInfoPin,
+  formatIdNumber,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
@@ -198,10 +199,10 @@ export function initSphere({
 
     onExampleChange?.({
       lines: [
-        `r = ${rCm.toFixed(0)}\u00A0cm`,
-        `V = (4/3)πr³ = ${v.toFixed(2)}\u00A0cm³`,
-        `Lp = 4πr² = ${lp.toFixed(2)}\u00A0cm²`,
-        `L₀ = πr² = ${l0.toFixed(2)}\u00A0cm²`,
+        `r = ${formatIdNumber(rCm, 0)}\u00A0cm`,
+        `V = (4/3)πr³ = ${formatIdNumber(v, 2)}\u00A0cm³`,
+        `Lp = 4πr² = ${formatIdNumber(lp, 2)}\u00A0cm²`,
+        `L₀ = πr² = ${formatIdNumber(l0, 2)}\u00A0cm²`,
       ],
     });
   }

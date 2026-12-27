@@ -34,7 +34,17 @@
   color: var(--fg-primary);
   text-decoration: none;
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  gap: 9px;
+  line-height: 1;
+}
+
+.brandIcon {
+  width: 28px;
+  height: 28px;
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
 }
 
 .dot {
@@ -76,23 +86,102 @@
   background: var(--bg-secondary);
 }
 
-.themeBtn {
-  margin-left: 8px;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-light);
-  background: var(--bg-panel);
-  color: var(--fg-primary);
-  display: grid;
-  place-items: center;
+/* Tactile physical pill theme switch */
+.themeSwitch {
+  margin-left: 10px;
+  position: relative;
+  width: 56px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-medium);
+  background: var(--bg-secondary);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
   transition:
-    border-color 0.18s ease,
-    background-color 0.18s ease;
+    background-color 200ms ease,
+    border-color 200ms ease;
 
   &:hover {
-    border-color: var(--border-medium);
-    background: var(--bg-secondary);
+    border-color: var(--fg-secondary);
+  }
+}
+
+.switchIcons {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  pointer-events: none;
+}
+
+.iconSun,
+.iconMoon {
+  transition: color 200ms ease, opacity 200ms ease;
+}
+
+.iconSun {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.iconMoon {
+  color: var(--fg-secondary);
+  opacity: 0.65;
+}
+
+.switchThumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-sm);
+  transform: translateX(0);
+  transition:
+    transform 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+
+.themeSwitchDark {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+
+  .iconSun {
+    color: var(--fg-secondary);
+    opacity: 0.65;
+  }
+
+  .iconMoon {
+    color: var(--accent-fg);
+    opacity: 1;
+  }
+
+  .switchThumb {
+    transform: translateX(26px);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  &:hover {
+    border-color: var(--accent-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .themeSwitch,
+  .switchThumb,
+  .iconSun,
+  .iconMoon {
+    transition: none;
   }
 }
 
@@ -100,12 +189,10 @@
 .mobileActions {
   display: none;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 
-  .themeBtn {
+  .themeSwitch {
     margin-left: 0;
-    width: 44px;
-    height: 44px;
   }
 
   @media (max-width: 768px) {

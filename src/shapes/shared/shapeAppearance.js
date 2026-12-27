@@ -9,19 +9,21 @@ export const ROLE_COLORS = {
 export const THEME_SCENE = {
   light: {
     bg: 0xefefed,
+    heroBg: 0xf5f5f4,
     gridMajor: 0xd4d4ce,
     gridMinor: 0xe5e5e0,
     edge: 0x1e293b,
     faintEdge: 0x94a3b8,
-    accent: 0x1b4d89,
+    accent: 0x1b4d89, // Ink blue so 3D dimension guides stay distinct over teal Top (#0F8C82)
   },
   dark: {
     bg: 0x111419,
+    heroBg: 0x0d0f12,
     gridMajor: 0x2a303b,
     gridMinor: 0x1d222a,
     edge: 0xe2e8f0,
     faintEdge: 0x475569,
-    accent: 0x7ab3ef,
+    accent: 0x7ab3ef, // Sky blue so 3D dimension guides stay distinct over teal Top (#0F8C82)
   },
 };
 
@@ -79,6 +81,7 @@ export function createAppearanceController({
   initialTheme = "light",
   initialMode = "acrylic",
   gridY = -2,
+  seamlessHero = false,
 }) {
   let theme = initialTheme === "dark" ? "dark" : "light";
   let mode = ["acrylic", "solid", "wireframe"].includes(initialMode)
@@ -356,10 +359,19 @@ export function createAppearanceController({
     faceMaterials.forEach(applyFaceMaterialStyle);
   }
 
+  function applySceneBackdrop() {
+    const palette = THEME_SCENE[theme];
+    const bgHex = seamlessHero ? palette.heroBg : palette.bg;
+    scene.background = new THREE.Color(bgHex);
+    if (seamlessHero) {
+      scene.fog = new THREE.Fog(bgHex, 4.2, 10.5);
+    }
+  }
+
   function setTheme(nextTheme) {
     const normalized = nextTheme === "dark" ? "dark" : "light";
     theme = normalized;
-    scene.background = new THREE.Color(THEME_SCENE[theme].bg);
+    applySceneBackdrop();
     guideMat.color.setHex(THEME_SCENE[theme].accent);
     buildGrid();
     edgeMaterials.forEach(applyEdgeMaterialStyle);
@@ -396,7 +408,7 @@ export function createAppearanceController({
   }
 
   // Initialize scene background and grid
-  scene.background = new THREE.Color(THEME_SCENE[theme].bg);
+  applySceneBackdrop();
   buildGrid();
 
   return {
@@ -454,6 +466,14 @@ export function positionInfoPin(pin, worldPos, camera, rect) {
   pin.element.style.left = `${x}px`;
   pin.element.style.top = `${y}px`;
   pin.element.style.display = "block";
+}
+
+export function formatIdNumber(value, decimals = 2) {
+  if (!Number.isFinite(value)) return "0";
+  return value.toLocaleString("id-ID", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
 }
 
 export function observeContainerResize(mountEl, onResize) {

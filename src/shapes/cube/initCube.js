@@ -4,6 +4,7 @@ import {
   addStudioLights,
   createAppearanceController,
   createInfoPin,
+  formatIdNumber,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
@@ -34,6 +35,7 @@ export function initCube({
     initialTheme,
     initialMode: initialMaterialMode,
     gridY: GRID_Y,
+    seamlessHero: Boolean(heroFraming),
   });
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
@@ -46,6 +48,7 @@ export function initCube({
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enableZoom = enableZoom;
+  controls.enablePan = !heroFraming;
   controls.autoRotate = Boolean(autoRotate);
   controls.autoRotateSpeed = 1.1;
   controls.target.set(0, -0.2, 0);
@@ -261,9 +264,9 @@ export function initCube({
 
     onExampleChange?.({
       lines: [
-        `s = ${s.toFixed(0)}\u00A0cm`,
-        `V = ${s.toFixed(0)}³ = ${v.toFixed(0)}\u00A0cm³`,
-        `Lp = 6 × ${s.toFixed(0)}² = ${lp.toFixed(0)}\u00A0cm²`,
+        `s = ${formatIdNumber(s, 0)}\u00A0cm`,
+        `V = ${formatIdNumber(s, 0)}³ = ${formatIdNumber(v, 0)}\u00A0cm³`,
+        `Lp = 6 × ${formatIdNumber(s, 0)}² = ${formatIdNumber(lp, 0)}\u00A0cm²`,
       ],
     });
   }
@@ -344,7 +347,7 @@ export function initCube({
   emitExample();
   applyProgress(progress);
   if (heroFraming) {
-    frameObjectForHero(camera, controls, cubeGroup);
+    frameObjectForHero(camera, controls, cubeGroup, [1.05, 0.72, 1.15], 1.32);
   }
 
   /* Loop */

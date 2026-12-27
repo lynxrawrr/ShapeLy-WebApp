@@ -4,6 +4,7 @@ import {
   addStudioLights,
   createAppearanceController,
   createInfoPin,
+  formatIdNumber,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
@@ -185,9 +186,9 @@ export function initCuboid({
 
     onExampleChange?.({
       lines: [
-        `p = ${p.toFixed(0)}\u00A0cm, l = ${l.toFixed(0)}\u00A0cm, t = ${t.toFixed(0)}\u00A0cm`,
-        `V = ${p.toFixed(0)} × ${l.toFixed(0)} × ${t.toFixed(0)} = ${v.toFixed(0)}\u00A0cm³`,
-        `Lp = 2(pl + pt + lt) = ${lp.toFixed(0)}\u00A0cm²`,
+        `p = ${formatIdNumber(p, 0)}\u00A0cm, l = ${formatIdNumber(l, 0)}\u00A0cm, t = ${formatIdNumber(t, 0)}\u00A0cm`,
+        `V = ${formatIdNumber(p, 0)} × ${formatIdNumber(l, 0)} × ${formatIdNumber(t, 0)} = ${formatIdNumber(v, 0)}\u00A0cm³`,
+        `Lp = 2(pl + pt + lt) = ${formatIdNumber(lp, 0)}\u00A0cm²`,
       ],
     });
   }

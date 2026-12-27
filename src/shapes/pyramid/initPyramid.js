@@ -4,6 +4,7 @@ import {
   addStudioLights,
   createAppearanceController,
   createInfoPin,
+  formatIdNumber,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
@@ -144,7 +145,7 @@ export function initPyramid({
   );
   const pinFace = createInfoPin(
     mountEl,
-    `Sisi Tegak (tₛ = ${Math.hypot(sCm / 2, tCm).toFixed(1)}\u00A0cm)`,
+    `Sisi Tegak (tₛ = ${formatIdNumber(Math.hypot(sCm / 2, tCm), 1)}\u00A0cm)`,
     "right"
   );
 
@@ -257,8 +258,8 @@ export function initPyramid({
 
     const halfSCm = s / 2;
     const halfSLabel = Number.isInteger(halfSCm)
-      ? halfSCm.toFixed(0)
-      : halfSCm.toFixed(1);
+      ? formatIdNumber(halfSCm, 0)
+      : formatIdNumber(halfSCm, 1);
     const ts = Math.hypot(halfSCm, t);
     const baseArea = s * s;
     const V = (baseArea * t) / 3;
@@ -266,10 +267,10 @@ export function initPyramid({
 
     onExampleChange?.({
       lines: [
-        `s = ${s.toFixed(0)}\u00A0cm, t = ${t.toFixed(0)}\u00A0cm`,
-        `tₛ = √(${halfSLabel}² + ${t.toFixed(0)}²) = ${ts.toFixed(2)}\u00A0cm`,
-        `V = (1/3) × ${s.toFixed(0)}² × ${t.toFixed(0)} = ${V.toFixed(2)}\u00A0cm³`,
-        `Lp = ${s.toFixed(0)}² + 2 × ${s.toFixed(0)} × ${ts.toFixed(2)} = ${Lp.toFixed(2)}\u00A0cm²`,
+        `s = ${formatIdNumber(s, 0)}\u00A0cm, t = ${formatIdNumber(t, 0)}\u00A0cm`,
+        `tₛ = √(${halfSLabel}² + ${formatIdNumber(t, 0)}²) = ${formatIdNumber(ts, 2)}\u00A0cm`,
+        `V = (1/3) × s² × t = ${formatIdNumber(V, 2)}\u00A0cm³`,
+        `Lp = s² + 2 × s × tₛ = ${formatIdNumber(Lp, 2)}\u00A0cm²`,
       ],
     });
   }
@@ -330,7 +331,7 @@ export function initPyramid({
     const ts = Math.hypot(sCm / 2, tCm);
     pinVertex.setText(`Titik Puncak (t = ${tCm}\u00A0cm)`);
     pinEdge.setText(`Rusuk Alas (s = ${sCm}\u00A0cm)`);
-    pinFace.setText(`Sisi Tegak (tₛ = ${ts.toFixed(1)}\u00A0cm)`);
+    pinFace.setText(`Sisi Tegak (tₛ = ${formatIdNumber(ts, 1)}\u00A0cm)`);
 
     applyProgress(progress);
     emitExample();

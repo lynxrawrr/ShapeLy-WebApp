@@ -17,11 +17,19 @@
   --border-medium: #c9c9c3;
   --border-heavy: #111315;
 
-  /* Accent (Editorial Blueprint) */
-  --accent: #1b4d89;
-  --accent-hover: #143b6b;
+  /* Accent (Mineral Teal) */
+  --accent: #0d7a71;
+  --accent-hover: #0a615a;
   --accent-fg: #ffffff;
-  --accent-soft: #e8eff7;
+  --accent-soft: #e6f4f2;
+
+  /* Feedback Status (WCAG AA) */
+  --status-success-fg: #0f6e52;
+  --status-success-bg: #ecf7f3;
+  --status-success-border: #1a8c6a;
+  --status-error-fg: #b42318;
+  --status-error-bg: #fef3f2;
+  --status-error-border: #d92d20;
 
   /* 3D Canvas & Semantic Geometry Colors */
   --canvas-bg: #efefed;
@@ -75,11 +83,19 @@
   --border-medium: #353c49;
   --border-heavy: #f3f4f6;
 
-  /* Accent (Editorial Blueprint Dark) */
-  --accent: #7ab3ef;
-  --accent-hover: #99c6f5;
-  --accent-fg: #0b121c;
-  --accent-soft: rgba(122, 179, 239, 0.14);
+  /* Accent (Mineral Teal Dark) */
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-fg: #071a18;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+
+  /* Feedback Status Dark (WCAG AA) */
+  --status-success-fg: #6ee7b7;
+  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-success-border: #34d399;
+  --status-error-fg: #fca5a5;
+  --status-error-bg: rgba(239, 68, 68, 0.14);
+  --status-error-border: #f87171;
 
   /* 3D Canvas & Semantic Geometry Colors */
   --canvas-bg: #111419;

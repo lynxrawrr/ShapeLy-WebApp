@@ -45,7 +45,7 @@
   line-height: 1.65;
 }
 
-/* Category filter */
+/* Category filter with inline counts */
 .filterGroup {
   display: flex;
   flex-wrap: wrap;
@@ -53,14 +53,19 @@
 }
 
 .filterBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-medium);
   background: var(--bg-panel);
   color: var(--fg-secondary);
   font-size: 14px;
   font-weight: 600;
+  line-height: 1;
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease,
@@ -72,10 +77,32 @@
   }
 }
 
+.filterCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--fg-secondary);
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+}
+
 .filterBtnActive {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-fg);
+
+  .filterCount {
+    color: var(--accent-fg);
+    background: rgba(255, 255, 255, 0.18);
+  }
 
   &:hover {
     background: var(--accent-hover);
@@ -84,27 +111,24 @@
   }
 }
 
-/* Grid */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
-
-  @media (max-width: 1024px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
+:global([data-theme="dark"]) .filterBtnActive .filterCount {
+  background: rgba(7, 26, 24, 0.18);
 }
 
-.gridTwo {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Symmetric Grid: 4 col (>=1200px), 2 col (768-1199px), 1 col (<768px) */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
 
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
+  @media (max-width: 1199px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  @media (max-width: 767px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 }
 
@@ -112,7 +136,8 @@
 .card {
   display: flex;
   flex-direction: column;
-  padding: 20px;
+  min-width: 0;
+  padding: 16px;
   background: var(--bg-panel);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-xl);
@@ -134,15 +159,15 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
-  padding: 12px;
+  padding: 10px;
   display: grid;
   place-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .illustration {
   width: 100%;
-  max-width: 172px;
+  max-width: 148px;
   height: auto;
   display: block;
 }
@@ -151,56 +176,59 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
 .cardTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--fg-primary);
+  line-height: 1.2;
 }
 
 .categoryTag {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--fg-secondary);
   background: var(--bg-secondary);
-  padding: 3px 9px;
+  padding: 2px 7px;
   border-radius: var(--radius-sm);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cardDef {
-  margin: 0 0 16px;
-  font-size: 0.9rem;
+  margin: 0 0 14px;
+  font-size: 0.855rem;
   color: var(--fg-secondary);
-  line-height: 1.6;
+  line-height: 1.55;
   flex-grow: 1;
 }
 
-/* Stacked formula list so labels & long formulas never wrap awkwardly */
+/* Stacked formula list */
 .formulaList {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .formulaRow {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 12px;
+  padding: 7px 10px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-sm);
+  min-width: 0;
 
   dt {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     color: var(--fg-secondary);
     text-transform: uppercase;
@@ -212,9 +240,10 @@
     margin: 0;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--fg-primary);
+    line-height: 1.4;
     overflow-wrap: break-word;
   }
 }
@@ -224,12 +253,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 12px;
+  padding-top: 11px;
   border-top: 1px solid var(--border-light);
 }
 
 .btnText {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--fg-primary);
   transition: color 0.16s ease;
@@ -238,93 +267,4 @@
 .arrowIcon {
   color: var(--fg-secondary);
   transition: color 0.16s ease;
-}
-
-/* Balanced 6th companion summary card */
-.summaryCard {
-  background: var(--bg-secondary);
-  border-color: var(--border-medium);
-  justify-content: space-between;
-  gap: 20px;
-
-  &:hover {
-    border-color: var(--border-medium);
-  }
-}
-
-.summaryBody {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.summaryTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.55rem;
-  font-weight: 600;
-  color: var(--fg-primary);
-}
-
-.summaryDesc {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--fg-secondary);
-  line-height: 1.6;
-}
-
-.summaryList {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border-light);
-  border-bottom: 1px solid var(--border-light);
-
-  dt {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--fg-primary);
-    margin-bottom: 2px;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 13.5px;
-    color: var(--fg-secondary);
-  }
-}
-
-.legendNote {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  font-size: 12px;
-  color: var(--fg-secondary);
-}
-
-.legendItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  display: inline-block;
-}
-
-.swatchBase {
-  background: var(--geo-base);
-}
-
-.swatchTop {
-  background: var(--geo-top);
-}
-
-.swatchLateral {
-  background: var(--geo-lateral);
 }

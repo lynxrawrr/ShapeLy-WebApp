@@ -3,12 +3,14 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   FiHome,
   FiBox,
+  FiCheckSquare,
   FiInfo,
   FiMenu,
   FiX,
   FiSun,
   FiMoon,
 } from "react-icons/fi";
+import { TbCalculator } from "react-icons/tb";
 
 import s from "./Navbar.module.scss";
 import { useHideOnScrollMotion } from "../../hooks/useHideOnScrollMotion";
@@ -46,15 +48,43 @@ export default function Navbar() {
 
   const closeMenu = () => setOpenPath(null);
 
-  const themeLabel =
-    theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap";
+  const isDark = theme === "dark";
+  const themeTitle = isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap";
+
+  const renderThemeSwitch = () => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isDark}
+      aria-label="Ubah tema gelap"
+      title={themeTitle}
+      className={`${s.themeSwitch} ${isDark ? s.themeSwitchDark : ""}`}
+      onClick={toggleTheme}
+    >
+      <span className={s.switchIcons} aria-hidden="true">
+        <FiSun size={12} className={s.iconSun} />
+        <FiMoon size={12} className={s.iconMoon} />
+      </span>
+      <span className={s.switchThumb} aria-hidden="true" />
+    </button>
+  );
 
   return (
     <>
       <header className={`${s.header} ${shouldHide ? s.headerHidden : ""}`}>
         <div className={`container ${s.inner}`}>
           <NavLink to="/" className={s.brand}>
-            ShapeLy<span className={s.dot}>.</span>
+            <img
+              src="/favicon-shapely.png"
+              alt=""
+              width={28}
+              height={28}
+              className={s.brandIcon}
+              aria-hidden="true"
+            />
+            <span>
+              ShapeLy<span className={s.dot}>.</span>
+            </span>
           </NavLink>
 
           <nav className={s.nav} aria-label="Navigasi utama">
@@ -74,43 +104,31 @@ export default function Navbar() {
             </NavLink>
 
             <NavLink
+              to="/calculator"
+              className={({ isActive }) => (isActive ? s.active : s.link)}
+            >
+              Kalkulator
+            </NavLink>
+
+            <NavLink
+              to="/quiz"
+              className={({ isActive }) => (isActive ? s.active : s.link)}
+            >
+              Latihan
+            </NavLink>
+
+            <NavLink
               to="/about"
               className={({ isActive }) => (isActive ? s.active : s.link)}
             >
               Tentang
             </NavLink>
 
-            <button
-              type="button"
-              className={s.themeBtn}
-              onClick={toggleTheme}
-              aria-label={themeLabel}
-              aria-pressed={theme === "dark"}
-              title={themeLabel}
-            >
-              {theme === "dark" ? (
-                <FiSun size={18} aria-hidden="true" />
-              ) : (
-                <FiMoon size={18} aria-hidden="true" />
-              )}
-            </button>
+            {renderThemeSwitch()}
           </nav>
 
           <div className={s.mobileActions}>
-            <button
-              type="button"
-              className={s.themeBtn}
-              onClick={toggleTheme}
-              aria-label={themeLabel}
-              aria-pressed={theme === "dark"}
-              title={themeLabel}
-            >
-              {theme === "dark" ? (
-                <FiSun size={18} aria-hidden="true" />
-              ) : (
-                <FiMoon size={18} aria-hidden="true" />
-              )}
-            </button>
+            {renderThemeSwitch()}
 
             <button
               ref={menuBtnRef}
@@ -158,6 +176,28 @@ export default function Navbar() {
               }
             >
               <FiBox aria-hidden="true" /> Katalog
+            </NavLink>
+
+            <NavLink
+              to="/calculator"
+              tabIndex={open ? 0 : -1}
+              onClick={closeMenu}
+              className={({ isActive }) =>
+                `${s.mobileLink} ${isActive ? s.mobileActive : ""}`
+              }
+            >
+              <TbCalculator aria-hidden="true" /> Kalkulator
+            </NavLink>
+
+            <NavLink
+              to="/quiz"
+              tabIndex={open ? 0 : -1}
+              onClick={closeMenu}
+              className={({ isActive }) =>
+                `${s.mobileLink} ${isActive ? s.mobileActive : ""}`
+              }
+            >
+              <FiCheckSquare aria-hidden="true" /> Latihan
             </NavLink>
 
             <NavLink

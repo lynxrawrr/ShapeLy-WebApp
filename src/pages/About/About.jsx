@@ -25,12 +25,14 @@ export default function About() {
             Cara Kerja ShapeLy
           </h2>
           <p className={styles.bodyText}>
-            ShapeLy dibuat sebagai ruang eksplorasi sederhana langsung di
+            ShapeLy dibuat sebagai ruang eksplorasi geometri langsung di
             browser. Setiap bangun bisa diputar bebas, dibentangkan lipatan
-            jaring-jaringnya sedikit demi sedikit, dan dilihat dalam tiga mode
-            tampilan. Warna alas, tutup, dan selimut dibedakan secara konsisten
-            agar hubungan antara bentuk 3D dan rumus matematikanya langsung
-            masuk akal.
+            jaring-jaringnya sedikit demi sedikit, diubah dimensinya secara
+            langsung, dan dilihat dalam tiga mode tampilan. Selain viewer 3D,
+            tersedia Kalkulator Bangun Ruang untuk menghitung volume, luas
+            permukaan, konversi Liter, hingga mencari dimensi secara terbalik,
+            serta mode Latihan Interaktif untuk menguji pemahaman lewat soal
+            tebak jaring-jaring 3D dan hitung rumus.
           </p>
 
           <div
@@ -39,12 +41,19 @@ export default function About() {
           >
             <div className={styles.shapesRow}>
               {SHAPES.map((shape) => (
-                <div key={shape.key} className={styles.shapeItem}>
+                <Link
+                  key={shape.key}
+                  to={`/shape/${shape.key}`}
+                  className={styles.shapeLink}
+                  aria-label={`Buka viewer ${shape.title}`}
+                  title={shape.title}
+                  onClick={() => window.scrollTo(0, 0)}
+                >
                   <ShapeIllustration
                     shapeKey={shape.key}
                     className={styles.shapeSvg}
                   />
-                </div>
+                </Link>
               ))}
             </div>
 
@@ -86,8 +95,9 @@ export default function About() {
             <div className={styles.infoCard}>
               <h3 className={styles.cardTitle}>Belajar mandiri</h3>
               <p className={styles.bodyText}>
-                Cocok untuk mengecek bentuk jaring-jaring dan menguji perubahan
-                hasil volume maupun luas permukaan saat ukuran bangun diubah.
+                Cocok untuk membentangkan jaring-jaring 3D, menguji soal angka
+                bebas lewat Kalkulator Bangun Ruang beserta konversi Liter dan
+                mode cari dimensi, lalu mengasah pemahaman di Latihan Interaktif.
               </p>
             </div>
 

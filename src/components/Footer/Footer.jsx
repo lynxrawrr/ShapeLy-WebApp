@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import s from "./Footer.module.scss";
 
 export default function Footer() {
@@ -15,13 +14,7 @@ export default function Footer() {
           <span className={s.tagline}>Ruang Belajar Geometri 3D</span>
         </div>
 
-        <nav className={s.right} aria-label="Tautan footer">
-          <Link to="/shapes" onClick={() => window.scrollTo(0, 0)}>
-            Katalog
-          </Link>
-          <Link to="/about" onClick={() => window.scrollTo(0, 0)}>
-            Tentang
-          </Link>
+        <div className={s.right}>
           <a
             href="https://github.com/lynxrawrr"
             target="_blank"
@@ -30,10 +23,10 @@ export default function Footer() {
             GitHub
           </a>
           <span className={s.sep} aria-hidden="true">
-            |
+            ·
           </span>
           <span className={s.copyright}>© 2026 lynxrawrr</span>
-        </nav>
+        </div>
       </div>
     </footer>
   );

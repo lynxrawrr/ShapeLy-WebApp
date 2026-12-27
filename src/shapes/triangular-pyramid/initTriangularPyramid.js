@@ -4,6 +4,7 @@ import {
   addStudioLights,
   createAppearanceController,
   createInfoPin,
+  formatIdNumber,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
@@ -153,7 +154,7 @@ export function initTriangularPyramid({
   const pinT = createInfoPin(mountEl, `Tinggi (t = ${tCm}\u00A0cm)`, "top");
   const pinTs = createInfoPin(
     mountEl,
-    `Tinggi Sisi Tegak (tₛ = ${getTsCm().toFixed(1)}\u00A0cm)`,
+    `Tinggi Sisi Tegak (tₛ = ${formatIdNumber(getTsCm(), 1)}\u00A0cm)`,
     "right"
   );
   const pinS = createInfoPin(mountEl, `Rusuk Alas (s = ${sCm}\u00A0cm)`, "bottom");
@@ -265,10 +266,11 @@ export function initTriangularPyramid({
 
     onExampleChange?.({
       lines: [
-        `s = ${sCm.toFixed(0)}\u00A0cm, t = ${tCm.toFixed(0)}\u00A0cm`,
-        `Lₐ = (√3/4)s² = ${la.toFixed(2)}\u00A0cm², tₛ = ${ts.toFixed(2)}\u00A0cm`,
-        `V = (1/3) × Lₐ × t = ${v.toFixed(2)}\u00A0cm³`,
-        `Lp = Lₐ + (3/2) × s × tₛ = ${lp.toFixed(2)}\u00A0cm²`,
+        `s = ${formatIdNumber(sCm, 0)}\u00A0cm, t = ${formatIdNumber(tCm, 0)}\u00A0cm`,
+        `Lₐ = (√3/4)s² = ${formatIdNumber(la, 2)}\u00A0cm²`,
+        `tₛ = √(r_in² + t²) = ${formatIdNumber(ts, 2)}\u00A0cm`,
+        `V = (1/3) × Lₐ × t = ${formatIdNumber(v, 2)}\u00A0cm³`,
+        `Lp = Lₐ + (3/2) × s × tₛ = ${formatIdNumber(lp, 2)}\u00A0cm²`,
       ],
     });
   }
@@ -323,7 +325,7 @@ export function initTriangularPyramid({
     );
 
     pinT.setText(`Tinggi (t = ${tCm}\u00A0cm)`);
-    pinTs.setText(`Tinggi Sisi Tegak (tₛ = ${getTsCm().toFixed(1)}\u00A0cm)`);
+    pinTs.setText(`Tinggi Sisi Tegak (tₛ = ${formatIdNumber(getTsCm(), 1)}\u00A0cm)`);
     pinS.setText(`Rusuk Alas (s = ${sCm}\u00A0cm)`);
 
     applyProgress(progress);

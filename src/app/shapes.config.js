@@ -36,7 +36,7 @@ export const SHAPES = [
     defaultExample: {
       lines: [
         "s = 10\u00A0cm",
-        "V = 10³ = 1000\u00A0cm³",
+        "V = 10³ = 1.000\u00A0cm³",
         "Lp = 6 × 10² = 600\u00A0cm²",
       ],
     },
@@ -64,7 +64,7 @@ export const SHAPES = [
     defaultExample: {
       lines: [
         "p = 15\u00A0cm, l = 10\u00A0cm, t = 8\u00A0cm",
-        "V = 15 × 10 × 8 = 1200\u00A0cm³",
+        "V = 15 × 10 × 8 = 1.200\u00A0cm³",
         "Lp = 2(pl + pt + lt) = 700\u00A0cm²",
       ],
     },
@@ -93,10 +93,11 @@ export const SHAPES = [
     defaultExample: {
       lines: [
         "a = 12\u00A0cm, tₐ = 10\u00A0cm, t = 16\u00A0cm",
-        "Lₐ = (1/2) × 12 × 10 = 60.00\u00A0cm², k = 11.66\u00A0cm",
-        "V = Lₐ × t = 960.00\u00A0cm³",
-        "Ls = (a + 2k) × t = 565.18\u00A0cm²",
-        "Lp = 2Lₐ + Ls = 685.18\u00A0cm²",
+        "Lₐ = (1/2) × 12 × 10 = 60,00\u00A0cm²",
+        "k = √(6² + 10²) = 11,66\u00A0cm",
+        "V = Lₐ × t = 960,00\u00A0cm³",
+        "Ls = (a + 2k) × t = 565,18\u00A0cm²",
+        "Lp = 2Lₐ + Ls = 685,18\u00A0cm²",
       ],
     },
   },
@@ -123,9 +124,9 @@ export const SHAPES = [
     defaultExample: {
       lines: [
         "s = 12\u00A0cm, t = 14\u00A0cm",
-        "tₛ = √(6² + 14²) = 15.23\u00A0cm",
-        "V = (1/3) × 12² × 14 = 672.00\u00A0cm³",
-        "Lp = 12² + 2 × 12 × 15.23 = 509.56\u00A0cm²",
+        "tₛ = √(6² + 14²) = 15,23\u00A0cm",
+        "V = (1/3) × s² × t = 672,00\u00A0cm³",
+        "Lp = s² + 2 × s × tₛ = 509,56\u00A0cm²",
       ],
     },
   },
@@ -152,9 +153,10 @@ export const SHAPES = [
     defaultExample: {
       lines: [
         "s = 12\u00A0cm, t = 14\u00A0cm",
-        "Lₐ = (√3/4)s² = 62.35\u00A0cm², tₛ = 14.42\u00A0cm",
-        "V = (1/3) × Lₐ × t = 290.98\u00A0cm³",
-        "Lp = Lₐ + (3/2) × s × tₛ = 321.95\u00A0cm²",
+        "Lₐ = (√3/4)s² = 62,35\u00A0cm²",
+        "tₛ = √(r_in² + t²) = 14,42\u00A0cm",
+        "V = (1/3) × Lₐ × t = 290,98\u00A0cm³",
+        "Lp = Lₐ + (3/2) × s × tₛ = 321,95\u00A0cm²",
       ],
     },
   },
@@ -181,9 +183,9 @@ export const SHAPES = [
     defaultExample: {
       lines: [
         "r = 8\u00A0cm, t = 16\u00A0cm",
-        "V = πr²t = 3216.99\u00A0cm³",
-        "Ls = 2πrt = 804.25\u00A0cm²",
-        "Lp = 2πr(r + t) = 1206.37\u00A0cm²",
+        "V = πr²t = 3.216,99\u00A0cm³",
+        "Ls = 2πrt = 804,25\u00A0cm²",
+        "Lp = 2πr(r + t) = 1.206,37\u00A0cm²",
       ],
     },
   },
@@ -211,10 +213,10 @@ export const SHAPES = [
     defaultExample: {
       lines: [
         "r = 8\u00A0cm, t = 16\u00A0cm",
-        "s = √(8² + 16²) = 17.89\u00A0cm",
-        "V = (1/3)πr²t = 1072.33\u00A0cm³",
-        "Ls = πrs = 449.59\u00A0cm²",
-        "Lp = πr(r + s) = 650.65\u00A0cm²",
+        "s = √(8² + 16²) = 17,89\u00A0cm",
+        "V = (1/3)πr²t = 1.072,33\u00A0cm³",
+        "Ls = πrs = 449,59\u00A0cm²",
+        "Lp = πr(r + s) = 650,65\u00A0cm²",
       ],
     },
   },
@@ -250,9 +252,9 @@ export const SHAPES = [
     defaultExample: {
       lines: [
         "r = 10\u00A0cm",
-        "V = (4/3)πr³ = 4188.79\u00A0cm³",
-        "Lp = 4πr² = 1256.64\u00A0cm²",
-        "L₀ = πr² = 314.16\u00A0cm²",
+        "V = (4/3)πr³ = 4.188,79\u00A0cm³",
+        "Lp = 4πr² = 1.256,64\u00A0cm²",
+        "L₀ = πr² = 314,16\u00A0cm²",
       ],
     },
   },

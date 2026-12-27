@@ -4,6 +4,7 @@ import {
   addStudioLights,
   createAppearanceController,
   createInfoPin,
+  formatIdNumber,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
@@ -173,10 +174,10 @@ export function initCylinder({
 
     onExampleChange?.({
       lines: [
-        `r = ${rCm.toFixed(0)}\u00A0cm, t = ${tCm.toFixed(0)}\u00A0cm`,
-        `V = πr²t = ${V.toFixed(2)}\u00A0cm³`,
-        `Ls = 2πrt = ${Ls.toFixed(2)}\u00A0cm²`,
-        `Lp = 2πr(r + t) = ${Lp.toFixed(2)}\u00A0cm²`,
+        `r = ${formatIdNumber(rCm, 0)}\u00A0cm, t = ${formatIdNumber(tCm, 0)}\u00A0cm`,
+        `V = πr²t = ${formatIdNumber(V, 2)}\u00A0cm³`,
+        `Ls = 2πrt = ${formatIdNumber(Ls, 2)}\u00A0cm²`,
+        `Lp = 2πr(r + t) = ${formatIdNumber(Lp, 2)}\u00A0cm²`,
       ],
     });
   }

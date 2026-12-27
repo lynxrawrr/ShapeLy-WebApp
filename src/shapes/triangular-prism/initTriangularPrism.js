@@ -4,6 +4,7 @@ import {
   addStudioLights,
   createAppearanceController,
   createInfoPin,
+  formatIdNumber,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
@@ -200,13 +201,19 @@ export function initTriangularPrism({
     const ls = (aCm + 2 * k) * tCm;
     const lp = 2 * la + ls;
 
+    const halfA = aCm / 2;
+    const halfALabel = Number.isInteger(halfA)
+      ? formatIdNumber(halfA, 0)
+      : formatIdNumber(halfA, 1);
+
     onExampleChange?.({
       lines: [
-        `a = ${aCm.toFixed(0)}\u00A0cm, tₐ = ${taCm.toFixed(0)}\u00A0cm, t = ${tCm.toFixed(0)}\u00A0cm`,
-        `Lₐ = (1/2) × ${aCm.toFixed(0)} × ${taCm.toFixed(0)} = ${la.toFixed(2)}\u00A0cm², k = ${k.toFixed(2)}\u00A0cm`,
-        `V = Lₐ × t = ${v.toFixed(2)}\u00A0cm³`,
-        `Ls = (a + 2k) × t = ${ls.toFixed(2)}\u00A0cm²`,
-        `Lp = 2Lₐ + Ls = ${lp.toFixed(2)}\u00A0cm²`,
+        `a = ${formatIdNumber(aCm, 0)}\u00A0cm, tₐ = ${formatIdNumber(taCm, 0)}\u00A0cm, t = ${formatIdNumber(tCm, 0)}\u00A0cm`,
+        `Lₐ = (1/2) × ${formatIdNumber(aCm, 0)} × ${formatIdNumber(taCm, 0)} = ${formatIdNumber(la, 2)}\u00A0cm²`,
+        `k = √(${halfALabel}² + ${formatIdNumber(taCm, 0)}²) = ${formatIdNumber(k, 2)}\u00A0cm`,
+        `V = Lₐ × t = ${formatIdNumber(v, 2)}\u00A0cm³`,
+        `Ls = (a + 2k) × t = ${formatIdNumber(ls, 2)}\u00A0cm²`,
+        `Lp = 2Lₐ + Ls = ${formatIdNumber(lp, 2)}\u00A0cm²`,
       ],
     });
   }

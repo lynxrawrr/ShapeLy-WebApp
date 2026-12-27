@@ -4,6 +4,7 @@ import {
   addStudioLights,
   createAppearanceController,
   createInfoPin,
+  formatIdNumber,
   frameObjectForHero,
   groundObjectToGrid,
   observeContainerResize,
@@ -162,7 +163,7 @@ export function initCone({
   const apexPin = createInfoPin(mountEl, "Titik Puncak", "top");
   const slantPin = createInfoPin(
     mountEl,
-    `Garis Pelukis (s = ${Math.hypot(rCm, tCm).toFixed(1)}\u00A0cm)`,
+    `Garis Pelukis (s = ${formatIdNumber(Math.hypot(rCm, tCm), 1)}\u00A0cm)`,
     "right"
   );
   const basePin = createInfoPin(mountEl, `Alas (r = ${rCm}\u00A0cm)`, "left");
@@ -217,11 +218,11 @@ export function initCone({
 
     onExampleChange?.({
       lines: [
-        `r = ${r.toFixed(0)}\u00A0cm, t = ${t.toFixed(0)}\u00A0cm`,
-        `s = √(${r.toFixed(0)}² + ${t.toFixed(0)}²) = ${s.toFixed(2)}\u00A0cm`,
-        `V = (1/3)πr²t = ${v.toFixed(2)}\u00A0cm³`,
-        `Ls = πrs = ${ls.toFixed(2)}\u00A0cm²`,
-        `Lp = πr(r + s) = ${lp.toFixed(2)}\u00A0cm²`,
+        `r = ${formatIdNumber(r, 0)}\u00A0cm, t = ${formatIdNumber(t, 0)}\u00A0cm`,
+        `s = √(${formatIdNumber(r, 0)}² + ${formatIdNumber(t, 0)}²) = ${formatIdNumber(s, 2)}\u00A0cm`,
+        `V = (1/3)πr²t = ${formatIdNumber(v, 2)}\u00A0cm³`,
+        `Ls = πrs = ${formatIdNumber(ls, 2)}\u00A0cm²`,
+        `Lp = πr(r + s) = ${formatIdNumber(lp, 2)}\u00A0cm²`,
       ],
     });
   }
@@ -341,7 +342,7 @@ export function initCone({
     coneGroup.add(lateralInternalWire);
 
     slantPin.setText(
-      `Garis Pelukis (s = ${Math.hypot(rCm, tCm).toFixed(1)}\u00A0cm)`
+      `Garis Pelukis (s = ${formatIdNumber(Math.hypot(rCm, tCm), 1)}\u00A0cm)`
     );
     basePin.setText(`Alas (r = ${rCm}\u00A0cm)`);
 
