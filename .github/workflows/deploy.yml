@@ -45,8 +45,10 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s' "$VPS_SSH_KEY" | tr -d ' \t\r\n' | base64 -d > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
+          echo "Decoded lines: $(wc -l < ~/.ssh/id_ed25519)"
+          ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null
           printf '%s\n' "$GHCR_TOKEN" | ssh -o StrictHostKeyChecking=accept-new "$VPS_USER@$VPS_HOST" "
             set -e
             trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
