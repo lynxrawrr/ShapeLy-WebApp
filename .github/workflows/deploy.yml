@@ -1,4 +1,4 @@
-name: Build & Deploy ShapeLy
+name: Build & Push ShapeLy to GHCR
 
 on:
   push:
@@ -31,30 +31,3 @@ jobs:
           tags: |
             ghcr.io/lynxrawrr/shapely-webapp:latest
             ghcr.io/lynxrawrr/shapely-webapp:${{ github.sha }}
-
-  deploy:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to VPS via SSH
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s' "$VPS_SSH_KEY" | tr -d ' \t\r\n' | base64 -d > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          echo "Decoded lines: $(wc -l < ~/.ssh/id_ed25519)"
-          ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null
-          printf '%s\n' "$GHCR_TOKEN" | ssh -o StrictHostKeyChecking=accept-new "$VPS_USER@$VPS_HOST" "
-            set -e
-            trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
-            docker login ghcr.io -u '$GHCR_USER' --password-stdin
-            cd /srv/apps/shapely
-            docker compose pull
-            docker compose up -d
-            docker image prune -f
-          "
